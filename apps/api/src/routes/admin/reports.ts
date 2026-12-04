@@ -14,17 +14,18 @@ export async function reportRoutes(app: FastifyInstance) {
     const query = z.object({ from: isoDate, to: isoDate }).parse(request.query);
     const tenant = await prisma.tenant.findUniqueOrThrow({ where: { id: tenantId } });
 
+    const range = {
+      gte: parseDay(query.from, tenant.timezone).toJSDate(),
+      lte: parseDay(query.to, tenant.timezone).endOf('day').toJSDate(),
+    };
     const where = {
       tenantId,
       status: 'COMPLETED' as const,
       // Conta pela data em que o atendimento foi concluído
-      completedAt: {
-        gte: parseDay(query.from, tenant.timezone).toJSDate(),
-        lte: parseDay(query.to, tenant.timezone).endOf('day').toJSDate(),
-      },
+      completedAt: range,
     };
 
-    const [grouped, barbers] = await Promise.all([
+    const [grouped, barbers, plans] = await Promise.all([
       prisma.appointment.groupBy({
         by: ['barberId'],
         where,
@@ -32,6 +33,8 @@ export async function reportRoutes(app: FastifyInstance) {
         _count: { _all: true },
       }),
       prisma.barber.findMany({ where: { tenantId }, select: { id: true, name: true } }),
+      // Mensalidades de planos recebidas no período
+      prisma.subscriptionPayment.aggregate({ where: { tenantId, paidAt: range }, _sum: { amountCents: true }, _count: { _all: true } }),
     ]);
 
     const names = new Map(barbers.map((b) => [b.id, b.name]));
@@ -44,8 +47,13 @@ export async function reportRoutes(app: FastifyInstance) {
       }))
       .sort((a, b) => b.totalCents - a.totalCents);
 
+    const servicesCents = byBarber.reduce((s, b) => s + b.totalCents, 0);
+    const plansCents = plans._sum.amountCents ?? 0;
     return {
-      totalCents: byBarber.reduce((s, b) => s + b.totalCents, 0),
+      totalCents: servicesCents + plansCents,
+      servicesCents,
+      plansCents,
+      plansCount: plans._count._all,
       count: byBarber.reduce((s, b) => s + b.count, 0),
       byBarber,
     };

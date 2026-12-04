@@ -42,6 +42,8 @@ export interface Appointment {
   status: AppointmentStatus;
   priceCents: number;
   notes: string | null;
+  /** Coberto pelo plano mensal do cliente */
+  subscriptionId: string | null;
   customer: { id: string; name: string; phone: string | null };
   service: { id: string; name: string };
   barber: { id: string; name: string };

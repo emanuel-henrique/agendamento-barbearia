@@ -5,7 +5,7 @@ import { serviceRoutes } from './services.js';
 import { barberRoutes } from './barbers.js';
 import { reportRoutes } from './reports.js';
 import { settingsRoutes } from './settings.js';
-import { customerRoutes } from './customers.js';
+import { customerRoutes, planRoutes, subscriptionRoutes } from './customers.js';
 
 /**
  * Painel administrativo. Todas as rotas exigem JWT e usam request.user.tenantId
@@ -19,4 +19,6 @@ export async function adminRoutes(app: FastifyInstance) {
   app.register(reportRoutes, { prefix: '/reports' });
   app.register(settingsRoutes, { prefix: '/settings' });
   app.register(customerRoutes, { prefix: '/customers' });
+  app.register(planRoutes, { prefix: '/plans' });
+  app.register(subscriptionRoutes, { prefix: '/subscriptions' });
 }

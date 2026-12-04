@@ -10,6 +10,7 @@ import { addDays, formatDayLabel, formatPrice, formatTime, ymd } from '@/lib/for
 import type { Barber, PublicShop, Service } from '@/lib/types';
 import { Button, Chip, EmptyState, ErrorText, Input, cx, initials } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
+import { PhoneInput } from '@/components/phone-input';
 
 const DAYS_AHEAD = 14;
 
@@ -422,17 +423,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                     </p>
                   </div>
                   <Input label="Nome" placeholder="Como podemos te chamar?" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" autoFocus />
-                  <Input
-                    label="WhatsApp"
-                    hint="Usado só para confirmar seu horário"
-                    type="tel"
-                    inputMode="tel"
-                    placeholder="(11) 99999-9999"
-                    value={phone}
-                    onChange={(e) => setPhone(e.target.value)}
-                    required
-                    autoComplete="tel"
-                  />
+                  <PhoneInput label="WhatsApp" hint="Usado só para confirmar seu horário" value={phone} onChange={setPhone} required />
                 </form>
               )}
             </div>

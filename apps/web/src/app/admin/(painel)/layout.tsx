@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, CalendarDays, Eye, LifeBuoy, LogOut, Scissors, Settings, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { ArrowLeft, CalendarDays, Contact, Eye, LifeBuoy, LogOut, Scissors, Settings, Users, Wallet, type LucideIcon } from 'lucide-react';
 import { api, supportSession, tokenStore } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import type { Me, MeResponse } from '@/lib/types';
@@ -21,6 +21,7 @@ interface NavItem {
 
 const NAV: NavItem[] = [
   { href: '/admin', label: 'Agenda', title: 'Agenda', icon: CalendarDays, ownerOnly: false },
+  { href: '/admin/clientes', label: 'Clientes', title: 'Clientes e planos', icon: Contact, ownerOnly: true },
   { href: '/admin/servicos', label: 'Serviços', title: 'Serviços', icon: Scissors, ownerOnly: true },
   { href: '/admin/barbeiros', label: 'Equipe', title: 'Equipe', icon: Users, ownerOnly: true },
   { href: '/admin/caixa', label: 'Caixa', title: 'Caixa', icon: Wallet, ownerOnly: true },

@@ -9,6 +9,9 @@ import { useMe } from '../admin-context';
 
 interface Summary {
   totalCents: number;
+  servicesCents: number;
+  plansCents: number;
+  plansCount: number;
   count: number;
   byBarber: { barberId: string; name: string; totalCents: number; count: number }[];
 }
@@ -43,8 +46,18 @@ export default function CaixaPage() {
       {data && (
         <>
           <div className="rounded-card bg-brand p-5 text-on-brand">
-            <p className="text-[13px] opacity-85">Faturamento (atendimentos concluídos)</p>
+            <p className="text-[13px] opacity-85">Faturamento no período</p>
             <p className="mt-1 truncate text-[28px] leading-tight font-bold tabular-nums sm:text-[32px]">{formatPrice(data.totalCents)}</p>
+            <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 border-t border-current/20 pt-3 text-[13px]">
+              <span>
+                <span className="opacity-85">Atendimentos concluídos </span>
+                <strong className="tabular-nums">{formatPrice(data.servicesCents)}</strong>
+              </span>
+              <span>
+                <span className="opacity-85">Mensalidades de planos ({data.plansCount}) </span>
+                <strong className="tabular-nums">{formatPrice(data.plansCents)}</strong>
+              </span>
+            </div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Card>
@@ -53,7 +66,7 @@ export default function CaixaPage() {
             </Card>
             <Card>
               <p className="text-[13px] text-muted">Ticket médio</p>
-              <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{formatPrice(data.count ? Math.round(data.totalCents / data.count) : 0)}</p>
+              <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{formatPrice(data.count ? Math.round(data.servicesCents / data.count) : 0)}</p>
             </Card>
           </div>
 

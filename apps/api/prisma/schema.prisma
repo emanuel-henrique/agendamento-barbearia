@@ -19,6 +19,12 @@ enum Role {
   PLATFORM
 }
 
+enum SubscriptionStatus {
+  ACTIVE
+  PAUSED
+  CANCELED
+}
+
 enum AppointmentStatus {
   SCHEDULED
   CONFIRMED
@@ -38,21 +44,24 @@ model Tenant {
   // Cor da identidade visual da barbearia (hex)
   brandColor    String    @default("#E11D48")
   // Chaves das imagens no armazenamento (R2/S3 ou disco local), não URLs
-  logoKey   String?
-  bannerKey String?
+  logoKey       String?
+  bannerKey     String?
   // Suspensa pelo dono da plataforma: página pública e painel ficam fora do ar
   suspendedAt   DateTime?
   // Anotações do dono da plataforma (a barbearia não vê)
   platformNotes String?
   createdAt     DateTime  @default(now())
 
-  users        User[]
-  barbers      Barber[]
-  services     Service[]
-  workingHours WorkingHour[]
-  customers    Customer[]
-  appointments Appointment[]
-  invites      Invite[]
+  users                User[]
+  barbers              Barber[]
+  services             Service[]
+  workingHours         WorkingHour[]
+  customers            Customer[]
+  appointments         Appointment[]
+  invites              Invite[]
+  plans                Plan[]
+  subscriptions        Subscription[]
+  subscriptionPayments SubscriptionPayment[]
 }
 
 // Quem acessa o painel (dono ou barbeiro) e o dono da plataforma (sem tenant)
@@ -130,32 +139,36 @@ model Customer {
   phone     String?
   createdAt DateTime @default(now())
 
-  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  appointments Appointment[]
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointments  Appointment[]
+  subscriptions Subscription[]
 
   @@unique([tenantId, phone])
 }
 
 model Appointment {
-  id          String            @id @default(cuid())
-  tenantId    String
-  barberId    String
-  serviceId   String
-  customerId  String
-  startsAt    DateTime
-  endsAt      DateTime
-  status      AppointmentStatus @default(SCHEDULED)
+  id             String            @id @default(cuid())
+  tenantId       String
+  barberId       String
+  serviceId      String
+  customerId     String
+  startsAt       DateTime
+  endsAt         DateTime
+  status         AppointmentStatus @default(SCHEDULED)
   // preço congelado no momento do agendamento
-  priceCents  Int
-  notes       String?
+  priceCents     Int
+  notes          String?
   // Quando foi marcado como concluído (é a data que conta no caixa)
-  completedAt DateTime?
-  createdAt   DateTime          @default(now())
+  completedAt    DateTime?
+  // Atendimento coberto pelo plano mensal do cliente (preço 0, conta na cota do ciclo)
+  subscriptionId String?
+  createdAt      DateTime          @default(now())
 
-  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  barber   Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
-  service  Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
-  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber       Barber        @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  service      Service       @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  customer     Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
 
   @@index([tenantId, barberId, startsAt])
   @@index([tenantId, startsAt])
@@ -180,4 +193,63 @@ model Invite {
   createdBy User    @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+}
+
+// Plano mensal que a barbearia vende (ex.: "Corte ilimitado", "4 cortes/mês")
+model Plan {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  priceCents   Int
+  // Quantos atendimentos por ciclo; null = ilimitado
+  cutsPerCycle Int?
+  // Serviços cobertos pelo plano
+  serviceIds   String[]
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscriptions Subscription[]
+
+  @@index([tenantId])
+}
+
+// Cliente assinante de um plano. O ciclo mensal começa no dia de startedAt.
+model Subscription {
+  id         String             @id @default(cuid())
+  tenantId   String
+  customerId String
+  planId     String
+  status     SubscriptionStatus @default(ACTIVE)
+  startedAt  DateTime
+  // Mensalidade congelada na assinatura
+  priceCents Int
+  canceledAt DateTime?
+  createdAt  DateTime           @default(now())
+
+  tenant       Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  customer     Customer              @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  plan         Plan                  @relation(fields: [planId], references: [id], onDelete: Restrict)
+  appointments Appointment[]
+  payments     SubscriptionPayment[]
+
+  @@index([tenantId, customerId])
+}
+
+// Mensalidade recebida (entra no caixa na data do pagamento)
+model SubscriptionPayment {
+  id             String   @id @default(cuid())
+  tenantId       String
+  subscriptionId String
+  // Início do ciclo que este pagamento cobre
+  cycleStart     DateTime
+  amountCents    Int
+  method         String?
+  paidAt         DateTime @default(now())
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  subscription Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, paidAt])
+  @@index([subscriptionId, cycleStart])
 }

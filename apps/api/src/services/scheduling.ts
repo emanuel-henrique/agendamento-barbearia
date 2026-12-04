@@ -3,6 +3,7 @@ import { AppointmentStatus, Prisma, type Tenant } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { computeSlots } from '../lib/availability.js';
+import { PLAN_USAGE_STATUSES, cycleAt } from '../lib/plan-cycle.js';
 
 /** Status que ocupam a agenda do barbeiro */
 export const BLOCKING_STATUSES: AppointmentStatus[] = [
@@ -135,6 +136,8 @@ export async function createAppointment(input: {
             })
           : await tx.customer.create({ data: { tenantId: tenant.id, name: input.customerName } });
 
+        const coverage = await planCoverage(tx, tenant, customer.id, service.id, start);
+
         return tx.appointment.create({
           data: {
             tenantId: tenant.id,
@@ -143,7 +146,7 @@ export async function createAppointment(input: {
             customerId: customer.id,
             startsAt: start.toJSDate(),
             endsAt: end.toJSDate(),
-            priceCents: service.priceCents,
+            ...(coverage ? { priceCents: 0, subscriptionId: coverage } : { priceCents: service.priceCents }),
             notes: input.notes,
           },
           include: { service: true, barber: true, customer: true },
@@ -157,4 +160,40 @@ export async function createAppointment(input: {
     }
     throw e;
   }
+}
+
+/**
+ * Se o cliente tem plano ativo que cobre o serviço e ainda há cota no ciclo
+ * do dia do atendimento, retorna o id da assinatura; senão, null (preço normal).
+ */
+async function planCoverage(
+  tx: Prisma.TransactionClient,
+  tenant: Tenant,
+  customerId: string,
+  serviceId: string,
+  start: DateTime,
+): Promise<string | null> {
+  const sub = await tx.subscription.findFirst({
+    where: {
+      tenantId: tenant.id,
+      customerId,
+      status: 'ACTIVE',
+      startedAt: { lte: start.toJSDate() },
+      plan: { serviceIds: { has: serviceId } },
+    },
+    include: { plan: true },
+    orderBy: { createdAt: 'desc' },
+  });
+  if (!sub) return null;
+  if (sub.plan.cutsPerCycle == null) return sub.id;
+
+  const cycle = cycleAt(sub.startedAt, start, tenant.timezone);
+  const used = await tx.appointment.count({
+    where: {
+      subscriptionId: sub.id,
+      status: { in: PLAN_USAGE_STATUSES },
+      startsAt: { gte: cycle.start.toJSDate(), lt: cycle.end.toJSDate() },
+    },
+  });
+  return used < sub.plan.cutsPerCycle ? sub.id : null;
 }

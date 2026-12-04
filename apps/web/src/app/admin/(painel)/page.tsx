@@ -261,9 +261,16 @@ export default function AgendaPage() {
               </div>
               <div className="min-w-0 flex-1">
                 <div className="flex items-start justify-between gap-2">
-                  <p className="truncate text-[17px] font-semibold">{a.customer.name}</p>
-                  <span className={cx('shrink-0 rounded-tag px-2 py-1 text-xs leading-none font-semibold', STATUS[a.status].className)}>
-                    {STATUS[a.status].label}
+                  <p className="min-w-0 truncate text-[17px] font-semibold">{a.customer.name}</p>
+                  <span className="flex shrink-0 items-center gap-1">
+                    {a.subscriptionId && (
+                      <span className="rounded-tag bg-ink px-2 py-1 text-xs leading-none font-semibold text-surface" title="Coberto pelo plano mensal">
+                        Plano
+                      </span>
+                    )}
+                    <span className={cx('rounded-tag px-2 py-1 text-xs leading-none font-semibold', STATUS[a.status].className)}>
+                      {STATUS[a.status].label}
+                    </span>
                   </span>
                 </div>
                 <p className="mt-0.5 text-[13px] text-muted">

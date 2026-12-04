@@ -8,6 +8,7 @@ import { formatDayLabel, formatPhone, formatPrice, formatTime, ymd } from '@/lib
 import type { Barber, Service } from '@/lib/types';
 import { MonthCalendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
+import { PhoneInput } from '@/components/phone-input';
 import { Button, Chip, ErrorText, Field, Input, cx, inputClass } from '@/components/ui';
 import { useMe } from './admin-context';
 
@@ -206,14 +207,7 @@ export function NewAppointmentSheet({
               ))}
             </ul>
           )}
-          <Input
-            label="WhatsApp (opcional)"
-            type="tel"
-            inputMode="tel"
-            placeholder="(11) 99999-9999"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
+          <PhoneInput label="WhatsApp (opcional)" value={phone} onChange={setPhone} autoComplete="off" />
         </div>
 
         {/* Serviço */}

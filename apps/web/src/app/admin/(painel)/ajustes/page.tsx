@@ -5,6 +5,7 @@ import { Check, Copy, ImagePlus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import { resizeImage } from '@/lib/image';
+import { PhoneInput } from '@/components/phone-input';
 import type { ShopSettings } from '@/lib/types';
 import { Button, Card, ErrorText, Field, Input, cx, initials, inputClass } from '@/components/ui';
 import { useAdmin } from '../admin-context';
@@ -135,15 +136,7 @@ export default function AjustesPage() {
             ))}
           </div>
 
-          <Input
-            label="WhatsApp da barbearia"
-            hint="Apenas dígitos, com DDD"
-            type="tel"
-            inputMode="tel"
-            placeholder="11999999999"
-            value={form.phone ?? ''}
-            onChange={(e) => set('phone', e.target.value)}
-          />
+          <PhoneInput label="WhatsApp da barbearia" hint="Com DDD" value={form.phone ?? ''} onChange={(v) => set('phone', v)} />
           <Input label="Endereço" placeholder="Rua, número, bairro" value={form.address ?? ''} onChange={(e) => set('address', e.target.value)} />
 
           {/* Prévia do cabeçalho da página pública */}
