@@ -1,0 +1,149 @@
+// Multi-tenant: banco compartilhado, toda tabela de negócio carrega tenantId.
+// Regra de ouro: TODA query da API filtra por tenantId.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  BARBER
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  CONFIRMED
+  COMPLETED
+  CANCELED
+  NO_SHOW
+}
+
+// Uma barbearia = um tenant
+model Tenant {
+  id        String   @id @default(cuid())
+  slug      String   @unique
+  name      String
+  phone     String?
+  address   String?
+  timezone   String   @default("America/Sao_Paulo")
+  // Cor da identidade visual da barbearia (hex)
+  brandColor String   @default("#E11D48")
+  createdAt  DateTime @default(now())
+
+  users        User[]
+  barbers      Barber[]
+  services     Service[]
+  workingHours WorkingHour[]
+  customers    Customer[]
+  appointments Appointment[]
+}
+
+// Quem acessa o painel (dono ou barbeiro)
+model User {
+  id           String   @id @default(cuid())
+  tenantId     String
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(OWNER)
+  createdAt    DateTime @default(now())
+
+  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber Barber?
+
+  @@index([tenantId])
+}
+
+// Profissional que atende (pode ou não ter login)
+model Barber {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  active    Boolean  @default(true)
+  userId    String?  @unique
+  createdAt DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  workingHours WorkingHour[]
+  appointments Appointment[]
+
+  @@index([tenantId])
+}
+
+model Service {
+  id          String   @id @default(cuid())
+  tenantId    String
+  name        String
+  durationMin Int
+  priceCents  Int
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@index([tenantId])
+}
+
+// Expediente do barbeiro. weekday: 0 = domingo ... 6 = sábado.
+// Minutos desde meia-noite no fuso da barbearia (540 = 09:00).
+// Vários intervalos no mesmo dia permitem pausa para almoço.
+model WorkingHour {
+  id       String @id @default(cuid())
+  tenantId String
+  barberId String
+  weekday  Int
+  startMin Int
+  endMin   Int
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, barberId, weekday])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  tenantId  String
+  name      String
+  // Opcional: o dono pode registrar um cliente de passagem sem telefone
+  phone     String?
+  createdAt DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  appointments Appointment[]
+
+  @@unique([tenantId, phone])
+}
+
+model Appointment {
+  id         String            @id @default(cuid())
+  tenantId   String
+  barberId   String
+  serviceId  String
+  customerId String
+  startsAt   DateTime
+  endsAt     DateTime
+  status     AppointmentStatus @default(SCHEDULED)
+  // preço congelado no momento do agendamento
+  priceCents Int
+  notes      String?
+  // Quando foi marcado como concluído (é a data que conta no caixa)
+  completedAt DateTime?
+  createdAt  DateTime          @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber   Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
+  service  Service  @relation(fields: [serviceId], references: [id], onDelete: Restrict)
+  customer Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, barberId, startsAt])
+  @@index([tenantId, startsAt])
+  @@index([tenantId, completedAt])
+}

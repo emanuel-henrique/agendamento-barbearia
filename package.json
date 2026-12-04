@@ -1,0 +1,18 @@
+{
+  "name": "barbearia-saas",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "scripts": {
+    "dev": "concurrently -n api,web -c blue,green \"npm run dev -w @barbearia/api\" \"npm run dev -w @barbearia/web\"",
+    "build": "npm run build -w @barbearia/api && npm run build -w @barbearia/web",
+    "typecheck": "npm run typecheck -w @barbearia/api && npm run typecheck -w @barbearia/web",
+    "test": "npm run test -w @barbearia/api",
+    "db:migrate": "npm run db:migrate -w @barbearia/api",
+    "db:seed": "npm run db:seed -w @barbearia/api"
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.0"
+  }
+}
