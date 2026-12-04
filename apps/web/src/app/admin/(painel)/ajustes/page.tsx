@@ -7,7 +7,8 @@ import { brandStyle } from '@/lib/brand';
 import { resizeImage } from '@/lib/image';
 import { PhoneInput } from '@/components/phone-input';
 import type { ShopSettings } from '@/lib/types';
-import { Button, Card, ErrorText, Field, Input, Spinner, cx, initials, inputClass } from '@/components/ui';
+import { Button, Card, Chip, ErrorText, Field, Input, Spinner, cx, initials, inputClass } from '@/components/ui';
+import { minutesToTime } from '@/lib/format';
 import { useAdmin } from '../admin-context';
 
 const PRESETS = ['#E11D48', '#1A1A1A', '#B45309', '#047857', '#1D4ED8', '#7C3AED'];
@@ -43,7 +44,13 @@ export default function AjustesPage() {
     try {
       const { settings } = await api<{ settings: ShopSettings }>('/admin/settings', {
         method: 'PUT',
-        body: JSON.stringify({ name: form.name, phone: form.phone ?? '', address: form.address ?? '', brandColor: form.brandColor }),
+        body: JSON.stringify({
+          name: form.name,
+          phone: form.phone ?? '',
+          address: form.address ?? '',
+          brandColor: form.brandColor,
+          slotStepMin: form.slotStepMin,
+        }),
       });
       setForm(settings);
       updateTenant({ name: settings.name, brandColor: settings.brandColor });
@@ -139,6 +146,22 @@ export default function AjustesPage() {
           <PhoneInput label="WhatsApp da barbearia" hint="Com DDD" value={form.phone ?? ''} onChange={(v) => set('phone', v)} />
           <Input label="Endereço" placeholder="Rua, número, bairro" value={form.address ?? ''} onChange={(e) => set('address', e.target.value)} />
 
+          <Field label="Intervalo entre horários" hint="De quanto em quanto tempo os horários aparecem para o cliente">
+            <div className="flex flex-wrap gap-2">
+              {SLOT_STEPS.map((m) => (
+                <Chip key={m} selected={form.slotStepMin === m} onClick={() => set('slotStepMin', m)} className="h-10 px-3.5 tabular-nums">
+                  {m < 60 ? `${m} min` : '1 hora'}
+                </Chip>
+              ))}
+            </div>
+            <p className="mt-2 text-xs text-muted">
+              Ex.: começando às 09:00, o cliente vê{' '}
+              <strong className="text-ink tabular-nums">
+                {[0, 1, 2, 3].map((k) => minutesToTime(9 * 60 + k * form.slotStepMin)).join(', ')}…
+              </strong>
+            </p>
+          </Field>
+
           {/* Prévia do cabeçalho da página pública */}
           <div data-brand-scope style={brandStyle(form.brandColor)} className="overflow-hidden rounded-card border border-line">
             <div className="relative h-20 bg-brand">
@@ -168,6 +191,8 @@ export default function AjustesPage() {
 }
 
 // Banner: largo o bastante para telas grandes e retina; fotos em pé são cortadas no centro (2:1)
+const SLOT_STEPS = [10, 15, 20, 30, 45, 60];
+
 const IMAGE_OPTIONS = {
   logo: { maxWidth: 768, maxHeight: 768 },
   banner: { maxWidth: 2560, minAspect: 2 },

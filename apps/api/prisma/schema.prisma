@@ -50,12 +50,15 @@ model Tenant {
   suspendedAt   DateTime?
   // Anotações do dono da plataforma (a barbearia não vê)
   platformNotes String?
+  // De quantos em quantos minutos os horários aparecem para o cliente
+  slotStepMin   Int       @default(15)
   createdAt     DateTime  @default(now())
 
   users                User[]
   barbers              Barber[]
   services             Service[]
   workingHours         WorkingHour[]
+  timeOffs             BarberTimeOff[]
   customers            Customer[]
   appointments         Appointment[]
   invites              Invite[]
@@ -94,9 +97,27 @@ model Barber {
   tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
   workingHours WorkingHour[]
+  timeOffs     BarberTimeOff[]
   appointments Appointment[]
 
   @@index([tenantId])
+}
+
+// Folga em datas específicas (feriado, férias, médico): o dia todo fica sem horários
+model BarberTimeOff {
+  id        String   @id @default(cuid())
+  tenantId  String
+  barberId  String
+  // Datas AAAA-MM-DD no fuso da barbearia (inclusivo)
+  startDate String
+  endDate   String
+  reason    String?
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber Barber @relation(fields: [barberId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, barberId, endDate])
 }
 
 model Service {

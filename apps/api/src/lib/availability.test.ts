@@ -50,3 +50,30 @@ test('respeita pausa (vários intervalos) e antecedência mínima', () => {
   });
   assert.deepEqual(hhmm(slots), ['14:00']);
 });
+
+test('dois turnos com pausa de almoço: nada cruza a pausa', () => {
+  const slots = computeSlots({
+    day,
+    hours: [
+      { startMin: 14 * 60, endMin: 15 * 60 },
+      { startMin: 9 * 60, endMin: 10 * 60 },
+    ],
+    busy: [],
+    durationMin: 30,
+    stepMin: 30,
+    now: day.minus({ days: 1 }),
+  });
+  assert.deepEqual(hhmm(slots), ['09:00', '09:30', '14:00', '14:30']);
+});
+
+test('intervalo configurável entre horários', () => {
+  const slots = computeSlots({
+    day,
+    hours: [{ startMin: 9 * 60, endMin: 11 * 60 }],
+    busy: [],
+    durationMin: 45,
+    stepMin: 60,
+    now: day.minus({ days: 1 }),
+  });
+  assert.deepEqual(hhmm(slots), ['09:00', '10:00']);
+});

@@ -19,6 +19,15 @@ export interface Barber {
   name: string;
   active?: boolean;
   workingHours?: WorkingHour[];
+  /** Folgas que ainda não acabaram (datas AAAA-MM-DD) */
+  timeOffs?: TimeOff[];
+}
+
+export interface TimeOff {
+  id: string;
+  startDate: string;
+  endDate: string;
+  reason: string | null;
 }
 
 export interface PublicShop {
@@ -70,6 +79,8 @@ export interface ShopSettings {
   phone: string | null;
   address: string | null;
   brandColor: string;
+  /** De quantos em quantos minutos os horários aparecem para o cliente */
+  slotStepMin: number;
   logoUrl: string | null;
   bannerUrl: string | null;
 }

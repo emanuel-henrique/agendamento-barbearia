@@ -5,6 +5,9 @@ import { requireOwner } from '../../lib/auth.js';
 import { AppError } from '../../lib/errors.js';
 import { deleteImage, imageUrl, saveTenantImage } from '../../lib/storage.js';
 
+/** Intervalos permitidos entre os horários oferecidos ao cliente */
+export const SLOT_STEPS = [5, 10, 15, 20, 30, 45, 60];
+
 const settingsSchema = z.object({
   name: z.string().trim().min(2).max(80),
   phone: z
@@ -18,9 +21,14 @@ const settingsSchema = z.object({
     .max(160)
     .transform((v) => v || null),
   brandColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Cor inválida (use #RRGGBB)'),
+  slotStepMin: z
+    .number()
+    .int()
+    .refine((v) => SLOT_STEPS.includes(v), 'Intervalo inválido')
+    .optional(),
 });
 
-const select = { name: true, slug: true, phone: true, address: true, brandColor: true, logoKey: true, bannerKey: true } as const;
+const select = { name: true, slug: true, phone: true, address: true, brandColor: true, slotStepMin: true, logoKey: true, bannerKey: true } as const;
 
 /** Troca chaves internas por URLs públicas */
 function present({ logoKey, bannerKey, ...rest }: { logoKey: string | null; bannerKey: string | null } & Record<string, unknown>) {

@@ -33,7 +33,8 @@ export async function getAvailableSlots(params: {
   const { tenant, barberId, durationMin, minLeadMin = PUBLIC_MIN_LEAD_MIN } = params;
   const day = parseDay(params.date, tenant.timezone);
 
-  const [hours, busy] = await Promise.all([
+  const date = day.toISODate()!;
+  const [hours, busy, timeOff] = await Promise.all([
     prisma.workingHour.findMany({
       where: { tenantId: tenant.id, barberId, weekday: day.weekday % 7 },
     }),
@@ -47,13 +48,20 @@ export async function getAvailableSlots(params: {
       },
       select: { startsAt: true, endsAt: true },
     }),
+    // Folga cobrindo o dia (datas AAAA-MM-DD comparam bem como texto)
+    prisma.barberTimeOff.findFirst({
+      where: { tenantId: tenant.id, barberId, startDate: { lte: date }, endDate: { gte: date } },
+      select: { id: true },
+    }),
   ]);
+  if (timeOff) return [];
 
   return computeSlots({
     day,
     hours,
     busy: busy.map((b) => ({ start: b.startsAt, end: b.endsAt })),
     durationMin,
+    stepMin: tenant.slotStepMin,
     now: DateTime.now().setZone(tenant.timezone),
     minLeadMin,
   });
