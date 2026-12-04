@@ -9,6 +9,7 @@ import { brandStyle } from '@/lib/brand';
 import { addDays, formatDayLabel, formatPrice, formatTime, ymd } from '@/lib/format';
 import type { Barber, PublicShop, Service } from '@/lib/types';
 import { Button, Chip, EmptyState, ErrorText, Input, cx, initials } from '@/components/ui';
+import { ThemeToggle } from '@/components/theme-toggle';
 
 const DAYS_AHEAD = 14;
 
@@ -152,14 +153,18 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
 
   return (
     <div data-brand-scope style={brandStyle(shop.brandColor)} className="min-h-dvh bg-surface">
-      <div className="relative h-32 overflow-hidden bg-brand md:h-40">
-        <Scissors aria-hidden className="absolute top-3 right-6 size-24 -rotate-12 text-on-brand opacity-15 md:size-32" />
+      <div className="relative h-36 overflow-hidden bg-brand sm:h-44 md:h-56">
+        {shop.bannerUrl ? (
+          <img src={shop.bannerUrl} alt="" className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <Scissors aria-hidden className="absolute top-3 right-6 size-24 -rotate-12 text-on-brand opacity-15 md:size-32" />
+        )}
       </div>
 
       <main className="relative -mt-6 mx-auto max-w-[720px] rounded-t-sheet bg-surface pb-36">
-        <header className="flex items-center gap-3 px-5 py-4 md:px-8">
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-logo border border-line bg-brand text-xl font-bold text-on-brand">
-            {initials(shop.name)}
+        <header className="flex items-center gap-3 px-4 py-4 sm:px-5 md:px-8">
+          <div className="flex size-16 shrink-0 items-center justify-center overflow-hidden rounded-logo border border-line bg-brand text-xl font-bold text-on-brand">
+            {shop.logoUrl ? <img src={shop.logoUrl} alt={`Logo de ${shop.name}`} className="size-full object-cover" /> : initials(shop.name)}
           </div>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold">{shop.name}</h1>
@@ -173,6 +178,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
               )}
             </p>
           </div>
+          <ThemeToggle className="-mr-2 shrink-0" />
         </header>
 
         {booked ? (
@@ -184,8 +190,8 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
               <ol className="flex items-start">
                 {STEPS.map((s, i) => {
                   const isCurrent = i === step;
-                  const isDone = done[i] && !isCurrent;
                   const enabled = reachable(i);
+                  const isDone = done[i] && !isCurrent && enabled;
                   return (
                     <li key={s.label} className="relative flex flex-1 flex-col items-center">
                       {i > 0 && (
@@ -215,7 +221,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                       </button>
                       <span
                         className={cx(
-                          'mt-1.5 text-center text-[11px] font-semibold',
+                          'mt-1.5 text-center text-[10px] leading-tight font-semibold sm:text-[11px]',
                           isCurrent ? 'text-ink' : enabled ? 'text-muted' : 'text-disabled',
                         )}
                       >
@@ -444,7 +450,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
           <div className="h-1 bg-surface-muted" aria-hidden>
             <div className="h-full bg-brand transition-[width] duration-300 ease-out" style={{ width: `${progress}%` }} />
           </div>
-          <div className="mx-auto flex max-w-[720px] items-center gap-3 px-5 py-3 md:px-8">
+          <div className="mx-auto flex max-w-[720px] items-center gap-2.5 px-4 py-3 sm:gap-3 sm:px-5 md:px-8">
             {step > 0 ? (
               <Button
                 type="button"
@@ -469,11 +475,11 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                   </p>
                 </>
               ) : (
-                <p className="text-muted">Escolha um serviço para começar</p>
+                <p className="leading-tight text-muted">Escolha um serviço</p>
               )}
             </div>
             {step === 3 ? (
-              <Button type="submit" form="booking" disabled={submitting} className="px-6">
+              <Button type="submit" form="booking" disabled={submitting} className="shrink-0 px-5 sm:px-6">
                 {submitting ? 'Agendando…' : 'Confirmar'}
               </Button>
             ) : (
@@ -481,7 +487,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                 type="button"
                 disabled={!canContinue}
                 onClick={() => goTo((step === 0 && singleBarber ? 2 : step + 1) as StepIndex)}
-                className="px-6"
+                className="shrink-0 px-5 sm:px-6"
               >
                 Continuar
               </Button>

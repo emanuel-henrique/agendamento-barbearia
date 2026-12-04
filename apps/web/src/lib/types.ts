@@ -28,6 +28,8 @@ export interface PublicShop {
   address: string | null;
   timezone: string;
   brandColor: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
   maxDaysAhead: number;
   services: Service[];
   barbers: Barber[];
@@ -51,7 +53,7 @@ export type Role = 'OWNER' | 'BARBER' | 'PLATFORM';
 export interface MeResponse {
   user: { id: string; name: string; email: string; role: Role };
   assisted: boolean;
-  tenant: { id: string; name: string; slug: string; timezone: string; brandColor: string } | null;
+  tenant: { id: string; name: string; slug: string; timezone: string; brandColor: string; logoUrl: string | null } | null;
 }
 
 /** Sessão dentro do painel de uma barbearia */
@@ -66,4 +68,6 @@ export interface ShopSettings {
   phone: string | null;
   address: string | null;
   brandColor: string;
+  logoUrl: string | null;
+  bannerUrl: string | null;
 }

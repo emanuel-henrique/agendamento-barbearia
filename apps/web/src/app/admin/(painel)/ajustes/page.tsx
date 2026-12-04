@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { Check, Copy } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Copy, ImagePlus, Trash2 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
+import { resizeImage } from '@/lib/image';
 import type { ShopSettings } from '@/lib/types';
 import { Button, Card, ErrorText, Field, Input, cx, initials, inputClass } from '@/components/ui';
 import { useAdmin } from '../admin-context';
@@ -73,6 +74,30 @@ export default function AjustesPage() {
       </Card>
 
       <Card className="p-5">
+        <p className="text-[13px] font-medium">Logo e banner</p>
+        <p className="mt-0.5 text-xs text-muted">Aparecem na sua página de agendamento. JPG, PNG ou WebP.</p>
+        <div className="mt-3 flex flex-col gap-4 sm:flex-row">
+          <ImageField
+            kind="logo"
+            label="Logo"
+            hint="Quadrada, de preferência"
+            url={form.logoUrl}
+            onChange={(url) => {
+              set('logoUrl', url);
+              updateTenant({ logoUrl: url });
+            }}
+          />
+          <ImageField
+            kind="banner"
+            label="Banner"
+            hint="Horizontal, ex.: 1600 × 600"
+            url={form.bannerUrl}
+            onChange={(url) => set('bannerUrl', url)}
+          />
+        </div>
+      </Card>
+
+      <Card className="p-5">
         <form onSubmit={save} className="flex flex-col gap-4">
           <Input label="Nome do estabelecimento" value={form.name} onChange={(e) => set('name', e.target.value)} required minLength={2} />
 
@@ -94,7 +119,7 @@ export default function AjustesPage() {
               />
             </div>
           </Field>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {PRESETS.map((c) => (
               <button
                 key={c}
@@ -102,7 +127,10 @@ export default function AjustesPage() {
                 onClick={() => set('brandColor', c)}
                 aria-label={`Usar cor ${c}`}
                 style={{ background: c }}
-                className={cx('size-8 rounded-full ring-offset-2 transition', form.brandColor.toUpperCase() === c && 'ring-2 ring-ink')}
+                className={cx(
+                  'size-8 shrink-0 rounded-full border border-line ring-offset-2 ring-offset-surface transition',
+                  form.brandColor.toUpperCase() === c && 'ring-2 ring-ink',
+                )}
               />
             ))}
           </div>
@@ -120,10 +148,12 @@ export default function AjustesPage() {
 
           {/* Prévia do cabeçalho da página pública */}
           <div data-brand-scope style={brandStyle(form.brandColor)} className="overflow-hidden rounded-card border border-line">
-            <div className="h-14 bg-brand" />
-            <div className="-mt-4 flex items-center gap-3 rounded-t-sheet bg-surface px-4 py-3">
-              <span className="flex size-12 items-center justify-center rounded-chip bg-brand text-sm font-bold text-on-brand">
-                {initials(form.name || '?')}
+            <div className="relative h-20 bg-brand">
+              {form.bannerUrl && <img src={form.bannerUrl} alt="" className="absolute inset-0 size-full object-cover" />}
+            </div>
+            <div className="relative -mt-4 flex items-center gap-3 rounded-t-sheet bg-surface px-4 py-3">
+              <span className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-chip bg-brand text-sm font-bold text-on-brand">
+                {form.logoUrl ? <img src={form.logoUrl} alt="" className="size-full object-cover" /> : initials(form.name || '?')}
               </span>
               <div className="min-w-0">
                 <p className="truncate font-semibold">{form.name || 'Sua barbearia'}</p>
@@ -140,6 +170,107 @@ export default function AjustesPage() {
           </Button>
         </form>
       </Card>
+    </div>
+  );
+}
+
+const IMAGE_LIMITS = { logo: [512, 512], banner: [1600, 900] } as const;
+
+/** Envia/remove logo ou banner na hora (não depende do botão "Salvar alterações") */
+function ImageField({
+  kind,
+  label,
+  hint,
+  url,
+  onChange,
+}: {
+  kind: 'logo' | 'banner';
+  label: string;
+  hint: string;
+  url: string | null;
+  onChange: (url: string | null) => void;
+}) {
+  const input = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function upload(file: File) {
+    setBusy(true);
+    setError('');
+    try {
+      const [w, h] = IMAGE_LIMITS[kind];
+      const blob = await resizeImage(file, w, h);
+      const body = new FormData();
+      body.append('file', blob, `${kind}.${blob.type.split('/')[1] ?? 'webp'}`);
+      const r = await api<{ url: string }>(`/admin/settings/images/${kind}`, { method: 'POST', body });
+      onChange(r.url);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao enviar imagem');
+    } finally {
+      setBusy(false);
+      if (input.current) input.current.value = '';
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/admin/settings/images/${kind}`, { method: 'DELETE' });
+      onChange(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao remover');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className={cx('flex min-w-0 flex-col gap-2', kind === 'banner' ? 'flex-1' : 'sm:w-40')}>
+      <span className="text-[13px] font-medium">
+        {label} <span className="font-normal text-muted">· {hint}</span>
+      </span>
+      <button
+        type="button"
+        onClick={() => input.current?.click()}
+        disabled={busy}
+        aria-label={url ? `Trocar ${label.toLowerCase()}` : `Enviar ${label.toLowerCase()}`}
+        className={cx(
+          'group relative flex items-center justify-center overflow-hidden rounded-card border-2 border-dashed border-line bg-surface-muted text-muted transition-colors hover:border-muted disabled:opacity-60',
+          kind === 'logo' ? 'aspect-square w-28 sm:w-full' : 'aspect-[16/6] w-full',
+        )}
+      >
+        {url ? (
+          <img src={url} alt={label} className="absolute inset-0 size-full object-cover" />
+        ) : (
+          <span className="flex flex-col items-center gap-1 text-xs font-semibold">
+            <ImagePlus className="size-6" aria-hidden />
+            Enviar
+          </span>
+        )}
+        {busy && <span className="absolute inset-0 flex items-center justify-center bg-surface/70 text-xs font-semibold text-ink">Enviando…</span>}
+      </button>
+      <input
+        ref={input}
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) upload(file);
+        }}
+      />
+      {url && (
+        <div className="flex gap-3 text-xs font-semibold">
+          <button type="button" onClick={() => input.current?.click()} disabled={busy} className="hover:underline">
+            Trocar
+          </button>
+          <button type="button" onClick={remove} disabled={busy} className="inline-flex items-center gap-1 text-danger hover:underline">
+            <Trash2 className="size-3.5" aria-hidden /> Remover
+          </button>
+        </div>
+      )}
+      {error && <p className="text-xs text-danger">{error}</p>}
     </div>
   );
 }

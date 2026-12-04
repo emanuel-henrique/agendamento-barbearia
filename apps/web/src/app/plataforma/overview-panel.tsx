@@ -205,7 +205,7 @@ function Kpi({ icon, label, value, hint }: { icon: ReactNode; label: string; val
         <span aria-hidden>{icon}</span>
         <span className="text-[13px] font-medium">{label}</span>
       </div>
-      <strong className="text-2xl font-bold">{value}</strong>
+      <strong className="truncate text-xl font-bold tabular-nums sm:text-2xl">{value}</strong>
       {hint && <span className="text-xs text-muted">{hint}</span>}
     </Card>
   );

@@ -2,11 +2,12 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Ban, ExternalLink, LifeBuoy, MessageCircle, PlayCircle, Search, Store } from 'lucide-react';
+import { Ban, Check as CheckIcon, Copy, ExternalLink, KeyRound, LifeBuoy, MessageCircle, PlayCircle, Search, Store, Wand2 } from 'lucide-react';
 import { api, supportSession } from '@/lib/api';
 import { formatPhone, formatPrice } from '@/lib/format';
 import { Sheet } from '@/components/sheet';
-import { Button, Card, Chip, EmptyState, ErrorText, cx, initials, inputClass } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, ErrorText, Input, cx, initials, inputClass } from '@/components/ui';
+import { onColor } from '@/lib/brand';
 import { INK_STYLE, formatDate, timeAgo, whatsappHref } from './util';
 
 type StatusFilter = 'all' | 'active' | 'suspended';
@@ -17,6 +18,7 @@ interface TenantRow {
   slug: string;
   phone: string | null;
   brandColor: string;
+  logoUrl: string | null;
   suspendedAt: string | null;
   createdAt: string;
   appointmentsLast30Days: number;
@@ -31,6 +33,8 @@ interface TenantDetail {
     phone: string | null;
     address: string | null;
     brandColor: string;
+    logoUrl: string | null;
+    bannerUrl: string | null;
     suspendedAt: string | null;
     platformNotes: string | null;
     createdAt: string;
@@ -145,10 +149,10 @@ export function TenantsPanel({ initialTenantId }: { initialTenantId: string | nu
                     className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3.5 text-left hover:bg-surface-muted/60"
                   >
                     <span
-                      className={cx('flex size-11 shrink-0 items-center justify-center rounded-chip text-sm font-bold text-white', t.suspendedAt && 'opacity-50')}
-                      style={{ background: t.brandColor }}
+                      className={cx('flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-chip text-sm font-bold', t.suspendedAt && 'opacity-50')}
+                      style={{ background: t.brandColor, color: onColor(t.brandColor) }}
                     >
-                      {initials(t.name)}
+                      {t.logoUrl ? <img src={t.logoUrl} alt="" className="size-full object-cover" /> : initials(t.name)}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
@@ -283,8 +287,8 @@ function TenantSheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
       {t && s && (
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-3">
-            <span className="flex size-14 shrink-0 items-center justify-center rounded-logo text-lg font-bold text-white" style={{ background: t.brandColor }}>
-              {initials(t.name)}
+            <span className="flex size-14 shrink-0 items-center justify-center overflow-hidden rounded-logo text-lg font-bold" style={{ background: t.brandColor, color: onColor(t.brandColor) }}>
+              {t.logoUrl ? <img src={t.logoUrl} alt="" className="size-full object-cover" /> : initials(t.name)}
             </span>
             <div className="min-w-0 flex-1">
               <p className="truncate text-[13px] text-muted">/{t.slug}</p>
@@ -325,13 +329,7 @@ function TenantSheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
             <h3 className="mb-2 text-sm font-semibold">Contato</h3>
             <ul className="flex flex-col gap-2 text-sm">
               {t.users.map((u) => (
-                <li key={u.id} className="rounded-control bg-surface-muted px-3 py-2">
-                  <p className="font-medium">
-                    {u.name} <span className="text-xs font-normal text-muted">· {u.role === 'OWNER' ? 'dono' : 'barbeiro'}</span>
-                  </p>
-                  <p className="truncate text-[13px] text-muted">{u.email}</p>
-                  <p className="text-xs text-muted">Último acesso: {timeAgo(u.lastLoginAt)}</p>
-                </li>
+                <UserAccess key={u.id} user={u} onSaved={load} />
               ))}
               {t.phone && (
                 <li>
@@ -414,6 +412,138 @@ function Check({ ok, label }: { ok: boolean; label: string }) {
     <li className="flex items-center gap-2">
       <span className={cx('size-2 shrink-0 rounded-full', ok ? 'bg-success' : 'bg-warning')} aria-hidden />
       <span className={ok ? '' : 'text-warning'}>{label}</span>
+    </li>
+  );
+}
+
+type TenantUser = TenantDetail['tenant']['users'][number];
+
+/** Senha temporária fácil de ditar: sem letras/números que se confundem (0/O, 1/l) */
+function generatePassword() {
+  const chars = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(10));
+  return Array.from(bytes, (b) => chars[b % chars.length]).join('');
+}
+
+/** Cartão de uma pessoa da barbearia, com troca de e-mail de login e de senha */
+function UserAccess({ user, onSaved }: { user: TenantUser; onSaved: () => void }) {
+  const [editing, setEditing] = useState(false);
+  const [email, setEmail] = useState(user.email);
+  const [password, setPassword] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+  // Depois de salvar, mostra o que mudou para você repassar ao cliente
+  const [result, setResult] = useState<{ email: string; password: string | null } | null>(null);
+  const [copied, setCopied] = useState(false);
+
+  function open() {
+    setEditing(true);
+    setEmail(user.email);
+    setPassword('');
+    setError('');
+    setResult(null);
+  }
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    const emailChanged = email.trim().toLowerCase() !== user.email;
+    if (!emailChanged && !password) return setError('Altere o e-mail ou informe uma nova senha.');
+    setSaving(true);
+    setError('');
+    try {
+      const r = await api<{ email: string }>(`/platform/users/${user.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ ...(emailChanged && { email }), ...(password && { password }) }),
+      });
+      setResult({ email: r.email, password: password || null });
+      setEditing(false);
+      onSaved();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao salvar');
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function copyAccess() {
+    if (!result) return;
+    const text = `Seu acesso ao painel:\nE-mail: ${result.email}${result.password ? `\nSenha: ${result.password}` : ''}\n${window.location.origin}/admin/login`;
+    await navigator.clipboard.writeText(text);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  }
+
+  return (
+    <li className="rounded-control bg-surface-muted px-3 py-2.5">
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">
+            {user.name} <span className="text-xs font-normal text-muted">· {user.role === 'OWNER' ? 'dono' : 'barbeiro'}</span>
+          </p>
+          <p className="truncate text-[13px] text-muted">{user.email}</p>
+          <p className="text-xs text-muted">Último acesso: {timeAgo(user.lastLoginAt)}</p>
+        </div>
+        {!editing && (
+          <button
+            type="button"
+            onClick={open}
+            className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-control bg-surface px-2.5 text-xs font-semibold hover:bg-line"
+          >
+            <KeyRound className="size-3.5" aria-hidden /> Alterar acesso
+          </button>
+        )}
+      </div>
+
+      {editing && (
+        <form onSubmit={save} className="mt-3 flex flex-col gap-3 border-t border-line pt-3">
+          <Input label="E-mail de login" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="off" />
+          <div>
+            <Input
+              label="Nova senha"
+              hint="Deixe em branco para manter a senha atual"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              minLength={6}
+              autoComplete="new-password"
+              className="font-mono"
+            />
+            <button
+              type="button"
+              onClick={() => setPassword(generatePassword())}
+              className="mt-1.5 inline-flex items-center gap-1 text-xs font-semibold text-ink hover:underline"
+            >
+              <Wand2 className="size-3.5" aria-hidden /> Gerar senha
+            </button>
+          </div>
+          <ErrorText>{error}</ErrorText>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" className="h-10" onClick={() => setEditing(false)}>
+              Cancelar
+            </Button>
+            <Button disabled={saving} className="h-10 text-sm">
+              {saving ? 'Salvando…' : 'Salvar'}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {result && !editing && (
+        <div className="mt-3 rounded-control border border-success/40 bg-success-soft px-3 py-2.5 text-[13px]">
+          <p className="font-semibold text-success">Acesso atualizado. Envie os dados ao cliente:</p>
+          <p className="mt-1 break-all">
+            E-mail: <strong>{result.email}</strong>
+          </p>
+          {result.password && (
+            <p className="break-all">
+              Senha: <strong className="font-mono">{result.password}</strong>
+            </p>
+          )}
+          <button type="button" onClick={copyAccess} className="mt-2 inline-flex items-center gap-1 text-xs font-semibold hover:underline">
+            {copied ? <CheckIcon className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+            {copied ? 'Copiado!' : 'Copiar dados de acesso'}
+          </button>
+        </div>
+      )}
     </li>
   );
 }

@@ -227,11 +227,11 @@ export default function AgendaPage() {
       <div className="grid grid-cols-2 gap-3">
         <Card>
           <p className="text-[13px] text-muted">Atendimentos</p>
-          <p className="mt-1 text-2xl font-bold">{active.length}</p>
+          <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{active.length}</p>
         </Card>
         <Card>
           <p className="text-[13px] text-muted">Previsto</p>
-          <p className="mt-1 text-2xl font-bold">{formatPrice(expected)}</p>
+          <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{formatPrice(expected)}</p>
         </Card>
       </div>
 
@@ -275,14 +275,14 @@ export default function AgendaPage() {
                       href={`https://wa.me/55${a.customer.phone.replace(/^55/, '')}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1 text-[13px] font-medium text-whatsapp"
+                      className="inline-flex min-w-0 items-center gap-1 text-[13px] font-medium whitespace-nowrap text-whatsapp"
                     >
                       <MessageCircle className="size-4" aria-hidden /> {formatPhone(a.customer.phone)}
                     </a>
                   ) : (
                     <span className="text-[13px] text-disabled">Sem telefone</span>
                   )}
-                  <p className="font-bold">{formatPrice(a.priceCents)}</p>
+                  <p className="shrink-0 font-bold tabular-nums">{formatPrice(a.priceCents)}</p>
                 </div>
               </div>
             </div>

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { isoDate, phone } from '../lib/validation.js';
+import { imageUrl } from '../lib/storage.js';
 import { DateTime } from 'luxon';
 import {
   PUBLIC_MAX_DAYS_AHEAD,
@@ -44,6 +45,8 @@ export async function publicRoutes(app: FastifyInstance) {
       address: tenant.address,
       timezone: tenant.timezone,
       brandColor: tenant.brandColor,
+      logoUrl: imageUrl(tenant.logoKey),
+      bannerUrl: imageUrl(tenant.bannerKey),
       maxDaysAhead: PUBLIC_MAX_DAYS_AHEAD,
       services,
       barbers,

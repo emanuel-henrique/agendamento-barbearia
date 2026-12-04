@@ -23,7 +23,8 @@ export type PlatformTab = 'visao-geral' | 'barbearias' | 'convites';
 
 /** Cor "tinta" da plataforma para componentes em portal (Sheet), que ficam fora do [data-ink-scope] */
 export const INK_STYLE = {
-  '--brand': '#1A1A1A',
-  '--on-brand': '#FFFFFF',
-  '--brand-soft': '#F3F3F3',
+  '--brand-l': 'var(--text)',
+  '--brand-d': 'var(--text)',
+  '--on-brand-l': 'var(--surface)',
+  '--on-brand-d': 'var(--surface)',
 } as CSSProperties;

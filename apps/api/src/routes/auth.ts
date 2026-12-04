@@ -5,6 +5,7 @@ import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { authenticate } from '../lib/auth.js';
 import { hashInviteToken } from '../lib/invite-token.js';
+import { imageUrl } from '../lib/storage.js';
 
 // Slugs que colidiriam com rotas do front-end
 const RESERVED_SLUGS = new Set(['admin', 'api', 'login', 'cadastro', 'public', 'auth', 'app', 'www', 'plataforma', 'platform']);
@@ -118,6 +119,7 @@ export async function authRoutes(app: FastifyInstance) {
             slug: user.tenant.slug,
             timezone: user.tenant.timezone,
             brandColor: user.tenant.brandColor,
+            logoUrl: imageUrl(user.tenant.logoKey),
           }
         : null,
     };

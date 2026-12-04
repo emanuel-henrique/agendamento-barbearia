@@ -1,4 +1,5 @@
 import type { FastifyInstance } from 'fastify';
+import bcrypt from 'bcryptjs';
 import { z } from 'zod';
 import { AppointmentStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma.js';
@@ -6,6 +7,7 @@ import { AppError } from '../lib/errors.js';
 import { requirePlatform } from '../lib/auth.js';
 import { idParam } from '../lib/validation.js';
 import { hashInviteToken, newInviteToken } from '../lib/invite-token.js';
+import { imageUrl } from '../lib/storage.js';
 
 const DAY = 86_400_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * DAY);
@@ -154,6 +156,7 @@ export async function platformRoutes(app: FastifyInstance) {
           slug: true,
           phone: true,
           brandColor: true,
+          logoKey: true,
           suspendedAt: true,
           createdAt: true,
           users: { select: { lastLoginAt: true } },
@@ -170,8 +173,9 @@ export async function platformRoutes(app: FastifyInstance) {
       total,
       page: query.page,
       pageSize: PAGE_SIZE,
-      tenants: rows.map(({ users, _count, ...t }) => ({
+      tenants: rows.map(({ users, _count, logoKey, ...t }) => ({
         ...t,
+        logoUrl: imageUrl(logoKey),
         appointmentsLast30Days: _count.appointments,
         lastLoginAt: users.reduce<Date | null>((max, u) => (u.lastLoginAt && (!max || u.lastLoginAt > max) ? u.lastLoginAt : max), null),
       })),
@@ -215,6 +219,8 @@ export async function platformRoutes(app: FastifyInstance) {
         phone: tenant.phone,
         address: tenant.address,
         brandColor: tenant.brandColor,
+        logoUrl: imageUrl(tenant.logoKey),
+        bannerUrl: imageUrl(tenant.bannerKey),
         suspendedAt: tenant.suspendedAt,
         platformNotes: tenant.platformNotes,
         createdAt: tenant.createdAt,
@@ -260,6 +266,37 @@ export async function platformRoutes(app: FastifyInstance) {
       { expiresIn: '2h' },
     );
     return { token };
+  });
+
+  // Suporte: troca o e-mail de login e/ou define uma nova senha para um usuário de barbearia
+  app.patch('/users/:id', async (request) => {
+    const { id } = idParam.parse(request.params);
+    const body = z
+      .object({
+        email: z.string().trim().toLowerCase().email('E-mail inválido').optional(),
+        password: z.string().min(6, 'A senha precisa ter pelo menos 6 caracteres').max(100).optional(),
+      })
+      .refine((b) => b.email || b.password, 'Informe o novo e-mail ou a nova senha')
+      .parse(request.body);
+
+    const user = await prisma.user.findUnique({ where: { id } });
+    // Contas da plataforma não são alteradas por aqui
+    if (!user || user.role === 'PLATFORM') throw new AppError(404, 'Usuário não encontrado');
+
+    if (body.email && body.email !== user.email) {
+      const taken = await prisma.user.findUnique({ where: { email: body.email } });
+      if (taken) throw new AppError(409, 'Esse e-mail já está em uso por outra conta');
+    }
+
+    await prisma.user.update({
+      where: { id },
+      data: {
+        ...(body.email && { email: body.email }),
+        ...(body.password && { passwordHash: await bcrypt.hash(body.password, 10) }),
+      },
+    });
+    request.log.info({ userId: id, platformUser: request.user.sub, email: !!body.email, password: !!body.password }, 'acesso de usuário alterado pela plataforma');
+    return { ok: true, email: body.email ?? user.email };
   });
 
   // ---------- Convites ----------

@@ -37,6 +37,9 @@ model Tenant {
   timezone      String    @default("America/Sao_Paulo")
   // Cor da identidade visual da barbearia (hex)
   brandColor    String    @default("#E11D48")
+  // Chaves das imagens no armazenamento (R2/S3 ou disco local), não URLs
+  logoKey   String?
+  bannerKey String?
   // Suspensa pelo dono da plataforma: página pública e painel ficam fora do ar
   suspendedAt   DateTime?
   // Anotações do dono da plataforma (a barbearia não vê)

@@ -33,7 +33,7 @@ export default function CaixaPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card className="grid grid-cols-2 gap-3 p-5">
+      <Card className="grid grid-cols-1 gap-3 p-4 min-[360px]:grid-cols-2 sm:p-5">
         <Input label="De" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
         <Input label="Até" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
       </Card>
@@ -44,16 +44,16 @@ export default function CaixaPage() {
         <>
           <div className="rounded-card bg-brand p-5 text-on-brand">
             <p className="text-[13px] opacity-85">Faturamento (atendimentos concluídos)</p>
-            <p className="mt-1 text-[32px] leading-tight font-bold">{formatPrice(data.totalCents)}</p>
+            <p className="mt-1 truncate text-[28px] leading-tight font-bold tabular-nums sm:text-[32px]">{formatPrice(data.totalCents)}</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Card>
               <p className="text-[13px] text-muted">Atendimentos</p>
-              <p className="mt-1 text-2xl font-bold">{data.count}</p>
+              <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{data.count}</p>
             </Card>
             <Card>
               <p className="text-[13px] text-muted">Ticket médio</p>
-              <p className="mt-1 text-2xl font-bold">{formatPrice(data.count ? Math.round(data.totalCents / data.count) : 0)}</p>
+              <p className="mt-1 truncate text-xl font-bold tabular-nums sm:text-2xl">{formatPrice(data.count ? Math.round(data.totalCents / data.count) : 0)}</p>
             </Card>
           </div>
 
@@ -73,7 +73,7 @@ export default function CaixaPage() {
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-semibold">{b.name}</p>
-                        <p className="text-[13px] text-muted">{b.count} atendimentos</p>
+                        <p className="text-[13px] text-muted">{b.count} {b.count === 1 ? 'atendimento' : 'atendimentos'}</p>
                       </div>
                       <p className="font-bold">{formatPrice(b.totalCents)}</p>
                     </div>

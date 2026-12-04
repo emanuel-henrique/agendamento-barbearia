@@ -137,22 +137,22 @@ export default function BarbersPage() {
             )}
           </div>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <Button variant="secondary" className="h-10" onClick={() => setOpenId(openId === b.id ? null : b.id)}>
+            <Button variant="secondary" className="h-10 gap-1.5 px-2" onClick={() => setOpenId(openId === b.id ? null : b.id)}>
               <Clock className="size-4" aria-hidden /> Horários
             </Button>
-            <Button variant="secondary" className="h-10" onClick={() => toggle(b)}>
+            <Button variant="secondary" className="h-10 gap-1.5 px-2" onClick={() => toggle(b)}>
               {b.active ? <UserX className="size-4" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
               {b.active ? 'Desativar' : 'Ativar'}
             </Button>
-            <Button variant="secondary" className="h-10" onClick={() => startEdit(b)}>
+            <Button variant="secondary" className="h-10 gap-1.5 px-2" onClick={() => startEdit(b)}>
               <Pencil className="size-4" aria-hidden /> Editar
             </Button>
             {confirmId === b.id ? (
-              <Button variant="danger" className="h-10" onClick={() => remove(b)}>
+              <Button variant="danger" className="h-10 gap-1.5 px-2" onClick={() => remove(b)}>
                 <Trash2 className="size-4" aria-hidden /> Confirmar
               </Button>
             ) : (
-              <Button variant="danger" className="h-10" onClick={() => setConfirmId(b.id)}>
+              <Button variant="danger" className="h-10 gap-1.5 px-2" onClick={() => setConfirmId(b.id)}>
                 <Trash2 className="size-4" aria-hidden /> Excluir
               </Button>
             )}
@@ -209,7 +209,8 @@ function HoursEditor({ barber, onSaved }: { barber: Barber; onSaved: () => void 
     }
   }
 
-  const timeClass = 'h-10 min-w-0 flex-1 rounded-control bg-surface-muted px-2 text-sm outline-none focus:ring-1 focus:ring-brand disabled:opacity-35';
+  const timeClass =
+    'h-10 min-w-0 flex-1 rounded-control bg-surface-muted px-2 text-center text-sm tabular-nums outline-none focus:ring-1 focus:ring-brand disabled:opacity-35 max-sm:[&::-webkit-calendar-picker-indicator]:hidden';
 
   return (
     <div className="mt-4 flex flex-col gap-2 border-t border-line pt-4">
@@ -221,7 +222,7 @@ function HoursEditor({ barber, onSaved }: { barber: Barber; onSaved: () => void 
             aria-checked={r.enabled}
             aria-label={`Atende ${WEEKDAYS[i]}`}
             onClick={() => update(i, { enabled: !r.enabled })}
-            className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors', r.enabled ? 'bg-brand' : 'bg-[#D4D4D8]')}
+            className={cx('relative h-6 w-10 shrink-0 rounded-full transition-colors', r.enabled ? 'bg-brand' : 'bg-switch-off')}
           >
             <span className={cx('absolute top-0.5 size-5 rounded-full bg-white shadow transition-all', r.enabled ? 'left-[18px]' : 'left-0.5')} />
           </button>

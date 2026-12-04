@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* dark: segue o tema escolhido no app (data-theme no <html>) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 /* Tokens de design (mesma linguagem visual do Cardápio Digital).
    A cor da marca vem da barbearia: [data-brand-scope] recebe --brand inline
    e recalcula os tons derivados. */
@@ -12,6 +15,8 @@
   --text-disabled: #9A9A9A;
   --surface: #FFFFFF;
   --surface-muted: #F3F3F3;
+  /* Fundo das telas (atrás dos cards) */
+  --page: #F3F3F3;
   --line: #EDEDED;
   --overlay: rgba(26, 26, 26, 0.8);
   --danger: #B91C1C;
@@ -21,18 +26,55 @@
   --warning: #92400E;
   --warning-soft: #FEF3C7;
   --whatsapp: #128C4B;
+  --switch-off: #D4D4D8;
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.06);
   --brand-soft: color-mix(in srgb, var(--brand) 15%, var(--surface));
 }
 
+/* Modo escuro: o script do <head> grava data-theme="dark" no <html>
+   (escolha do usuário ou preferência do sistema). */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --brand: #F43F5E;
+  --on-brand: #FFFFFF;
+  --text: #F4F4F5;
+  --text-muted: #A1A1AA;
+  --text-disabled: #71717A;
+  --surface: #18181B;
+  /* No escuro os controles ficam mais claros que o card, e a página mais escura */
+  --surface-muted: #27272A;
+  --page: #0E0E10;
+  --line: #2A2A2F;
+  --overlay: rgba(0, 0, 0, 0.8);
+  --danger: #F87171;
+  --danger-soft: #3B1518;
+  --success: #34D399;
+  --success-soft: #0E2B22;
+  --warning: #FBBF24;
+  --warning-soft: #33260A;
+  --whatsapp: #25D366;
+  --switch-off: #3F3F46;
+  --shadow-card: 0 8px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Cor da barbearia: brandStyle() entrega uma versão para cada tema
+   (no escuro, marcas muito escuras são clareadas para continuarem visíveis)
+   e a cor de texto legível sobre ela. */
 [data-brand-scope] {
+  --brand: var(--brand-l, #E11D48);
+  --on-brand: var(--on-brand-l, #FFFFFF);
   --brand-soft: color-mix(in srgb, var(--brand) 15%, var(--surface));
+}
+:root[data-theme="dark"] [data-brand-scope] {
+  --brand: var(--brand-d, #F43F5E);
+  --on-brand: var(--on-brand-d, #FFFFFF);
 }
 
 /* Telas de login/cadastro: botão principal em "tinta" */
 [data-ink-scope] {
   --brand: var(--text);
   --on-brand: var(--surface);
-  --brand-soft: var(--surface-muted);
+  --brand-soft: color-mix(in srgb, var(--text) 8%, var(--surface));
 }
 
 @theme inline {
@@ -46,6 +88,7 @@
   --color-disabled: var(--text-disabled);
   --color-surface: var(--surface);
   --color-surface-muted: var(--surface-muted);
+  --color-page: var(--page);
   --color-line: var(--line);
   --color-overlay: var(--overlay);
   --color-danger: var(--danger);
@@ -55,6 +98,7 @@
   --color-warning: var(--warning);
   --color-warning-soft: var(--warning-soft);
   --color-whatsapp: var(--whatsapp);
+  --color-switch-off: var(--switch-off);
 
   --radius-tag: 8px;
   --radius-chip: 12px;
@@ -67,6 +111,7 @@
 body {
   background: var(--surface);
   color: var(--text);
+  transition: background-color 150ms ease, color 150ms ease;
   line-height: 1.4;
   overflow-x: hidden;
   -webkit-tap-highlight-color: transparent;
@@ -113,3 +158,19 @@ h1, h2, h3 {
 }
 .step-next { animation: step-next 220ms ease-out; }
 .step-prev { animation: step-prev 220ms ease-out; }
+
+/* Preenchimento automático do navegador sem o fundo azul/amarelo fixo */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--text);
+  -webkit-box-shadow: 0 0 0 1000px var(--surface-muted) inset;
+  caret-color: var(--text);
+  transition: background-color 9999s ease-out;
+}
+
+/* Ícones nativos de data/hora visíveis no escuro */
+:root[data-theme="dark"] input[type="date"]::-webkit-calendar-picker-indicator,
+:root[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+}

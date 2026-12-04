@@ -8,6 +8,7 @@ import { api, supportSession, tokenStore } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import type { Me, MeResponse } from '@/lib/types';
 import { cx, initials } from '@/components/ui';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { AdminContext } from './admin-context';
 
 interface NavItem {
@@ -57,7 +58,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   );
 
   if (!me) {
-    return <div className="flex min-h-dvh items-center justify-center bg-surface-muted text-sm text-muted">Carregando…</div>;
+    return <div className="flex min-h-dvh items-center justify-center bg-page text-sm text-muted">Carregando…</div>;
   }
 
   function logout() {
@@ -77,25 +78,25 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   return (
     <AdminContext.Provider value={{ me, updateTenant }}>
       {me.assisted && (
-        <div className="relative z-50 flex items-center justify-center gap-3 bg-[#1A1A1A] px-4 py-2 text-[13px] text-white">
+        <div className="relative z-50 flex items-center justify-center gap-3 bg-ink px-4 py-2 text-[13px] text-surface">
           <LifeBuoy className="size-4 shrink-0" aria-hidden />
           <span className="min-w-0 truncate">
             Acesso de suporte em <strong>{me.tenant.name}</strong>
           </span>
           <button
             onClick={leaveSupport}
-            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-surface/15 px-3 py-1 font-semibold hover:bg-surface/25"
           >
             <ArrowLeft className="size-3.5" aria-hidden /> Voltar à plataforma
           </button>
         </div>
       )}
-      <div data-brand-scope style={brandStyle(me.tenant.brandColor)} className="flex min-h-dvh flex-col bg-surface-muted md:flex-row">
+      <div data-brand-scope style={brandStyle(me.tenant.brandColor)} className="flex min-h-dvh flex-col bg-page md:flex-row">
         {/* Barra lateral (tablet e desktop) */}
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface p-4 md:flex">
           <div className="flex items-center gap-3 px-2 py-2">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-chip bg-brand text-sm font-bold text-on-brand">
-              {initials(me.tenant.name)}
+            <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-chip bg-brand text-sm font-bold text-on-brand">
+              {me.tenant.logoUrl ? <img src={me.tenant.logoUrl} alt="" className="size-full object-cover" /> : initials(me.tenant.name)}
             </span>
             <p className="truncate font-semibold">{me.tenant.name}</p>
           </div>
@@ -115,6 +116,7 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
             ))}
           </nav>
           <div className="flex flex-col gap-1 border-t border-line pt-3">
+            <ThemeToggle withLabel />
             <Link href={publicHref} target="_blank" className="flex items-center gap-3 rounded-control px-3 py-2.5 text-sm font-semibold text-muted hover:bg-surface-muted hover:text-ink">
               <Eye className="size-5" aria-hidden /> Ver minha página
             </Link>
@@ -126,8 +128,9 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
 
         {/* Barra superior (celular) */}
         <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-line bg-surface px-5 md:hidden">
-          <h1 className="truncate text-lg font-bold">{current.title}</h1>
-          <div className="flex items-center gap-1">
+          <h1 className="min-w-0 truncate text-lg font-bold">{current.label}</h1>
+          <div className="-mr-2 flex shrink-0 items-center">
+            <ThemeToggle />
             <Link href={publicHref} target="_blank" aria-label="Ver minha página" className="flex size-11 items-center justify-center rounded-control text-ink">
               <Eye className="size-5" />
             </Link>

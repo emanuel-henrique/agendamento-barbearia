@@ -6,7 +6,7 @@ type ButtonVariant = 'primary' | 'secondary' | 'danger';
 
 export function buttonClass(variant: ButtonVariant = 'primary', className?: string) {
   return cx(
-    'inline-flex h-12 items-center justify-center gap-2 rounded-control px-4 text-base font-semibold transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-60',
+    'inline-flex h-12 min-w-0 items-center justify-center gap-2 rounded-control px-4 text-base font-semibold whitespace-nowrap transition-opacity duration-150 disabled:cursor-not-allowed disabled:opacity-60 [&_svg]:shrink-0',
     variant === 'primary' && 'bg-brand text-on-brand hover:opacity-[0.92]',
     variant === 'secondary' && 'bg-surface-muted text-ink text-sm hover:bg-line',
     variant === 'danger' && 'bg-danger-soft text-danger text-sm',
