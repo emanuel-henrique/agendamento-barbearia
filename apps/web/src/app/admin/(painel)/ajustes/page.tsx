@@ -91,7 +91,7 @@ export default function AjustesPage() {
           <ImageField
             kind="banner"
             label="Banner"
-            hint="Horizontal, ex.: 1600 × 600"
+            hint="Horizontal, ideal 2400 × 800 ou maior"
             url={form.bannerUrl}
             onChange={(url) => set('bannerUrl', url)}
           />
@@ -167,7 +167,11 @@ export default function AjustesPage() {
   );
 }
 
-const IMAGE_LIMITS = { logo: [512, 512], banner: [1600, 900] } as const;
+// Banner: largo o bastante para telas grandes e retina; fotos em pé são cortadas no centro (2:1)
+const IMAGE_OPTIONS = {
+  logo: { maxWidth: 768, maxHeight: 768 },
+  banner: { maxWidth: 2560, minAspect: 2 },
+} as const;
 
 /** Envia/remove logo ou banner na hora (não depende do botão "Salvar alterações") */
 function ImageField({
@@ -191,8 +195,7 @@ function ImageField({
     setBusy(true);
     setError('');
     try {
-      const [w, h] = IMAGE_LIMITS[kind];
-      const blob = await resizeImage(file, w, h);
+      const blob = await resizeImage(file, IMAGE_OPTIONS[kind]);
       const body = new FormData();
       body.append('file', blob, `${kind}.${blob.type.split('/')[1] ?? 'webp'}`);
       const r = await api<{ url: string }>(`/admin/settings/images/${kind}`, { method: 'POST', body });
