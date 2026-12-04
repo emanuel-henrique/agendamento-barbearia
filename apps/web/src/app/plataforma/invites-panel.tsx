@@ -160,7 +160,7 @@ export function InvitesPanel() {
               </select>
             </Field>
           </div>
-          <Button disabled={creating}>
+          <Button loading={creating}>
             <Plus className="size-5" aria-hidden />
             {creating ? 'Gerando…' : 'Gerar link de convite'}
           </Button>

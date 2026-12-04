@@ -126,7 +126,7 @@ export default function RegisterPage() {
         <Input label="E-mail" type="email" value={form.email} onChange={set('email')} required autoComplete="email" />
         <Input label="Senha" type="password" hint="Mínimo de 6 caracteres" value={form.password} onChange={set('password')} required minLength={6} autoComplete="new-password" />
         <ErrorText>{error}</ErrorText>
-        <Button disabled={loading} className="mt-2">
+        <Button loading={loading} className="mt-2">
           {loading ? 'Criando…' : 'Criar conta'}
         </Button>
       </form>

@@ -17,6 +17,8 @@ export default function BarbersPage() {
   const [editName, setEditName] = useState('');
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [error, setError] = useState('');
+  // Ação em andamento ("create", "toggle:<id>", "rename:<id>", "remove:<id>")
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = () =>
     api<{ barbers: Barber[] }>('/admin/barbers')
@@ -30,21 +32,27 @@ export default function BarbersPage() {
   async function create(e: React.FormEvent) {
     e.preventDefault();
     setError('');
+    setBusy('create');
     try {
       await api('/admin/barbers', { method: 'POST', body: JSON.stringify({ name }) });
       setName('');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar');
+    } finally {
+      setBusy(null);
     }
   }
 
   async function toggle(b: Barber) {
+    setBusy(`toggle:${b.id}`);
     try {
       await api(`/admin/barbers/${b.id}`, { method: 'PUT', body: JSON.stringify({ active: !b.active }) });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao atualizar');
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -57,17 +65,21 @@ export default function BarbersPage() {
   async function rename(e: React.FormEvent, b: Barber) {
     e.preventDefault();
     setError('');
+    setBusy(`rename:${b.id}`);
     try {
       await api(`/admin/barbers/${b.id}`, { method: 'PUT', body: JSON.stringify({ name: editName }) });
       setEditId(null);
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao salvar');
+    } finally {
+      setBusy(null);
     }
   }
 
   async function remove(b: Barber) {
     setError('');
+    setBusy(`remove:${b.id}`);
     try {
       await api(`/admin/barbers/${b.id}`, { method: 'DELETE' });
       setConfirmId(null);
@@ -76,6 +88,8 @@ export default function BarbersPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao excluir');
       setConfirmId(null);
+    } finally {
+      setBusy(null);
     }
   }
 
@@ -94,7 +108,7 @@ export default function BarbersPage() {
               minLength={2}
               aria-label="Nome do barbeiro"
             />
-            <Button aria-label="Adicionar barbeiro" className="w-12 shrink-0 px-0">
+            <Button aria-label="Adicionar barbeiro" className="w-12 shrink-0 px-0" loading={busy === 'create'}>
               <Plus className="size-5" />
             </Button>
           </div>
@@ -102,6 +116,8 @@ export default function BarbersPage() {
       </Card>
 
       <ErrorText>{error}</ErrorText>
+
+      {barbers === null && !error && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-36 animate-pulse rounded-card bg-surface" />)}
 
       {barbers?.map((b) => (
         <Card key={b.id}>
@@ -120,7 +136,7 @@ export default function BarbersPage() {
                   autoFocus
                   aria-label="Nome do barbeiro"
                 />
-                <Button aria-label="Salvar nome" className="w-12 shrink-0 px-0">
+                <Button aria-label="Salvar nome" className="w-12 shrink-0 px-0" loading={busy === `rename:${b.id}`}>
                   <Check className="size-5" />
                 </Button>
                 <Button type="button" variant="secondary" aria-label="Cancelar" className="h-12 w-12 shrink-0 px-0" onClick={() => setEditId(null)}>
@@ -140,7 +156,7 @@ export default function BarbersPage() {
             <Button variant="secondary" className="h-10 gap-1.5 px-2" onClick={() => setOpenId(openId === b.id ? null : b.id)}>
               <Clock className="size-4" aria-hidden /> Horários
             </Button>
-            <Button variant="secondary" className="h-10 gap-1.5 px-2" onClick={() => toggle(b)}>
+            <Button variant="secondary" className="h-10 gap-1.5 px-2" loading={busy === `toggle:${b.id}`} disabled={!!busy} onClick={() => toggle(b)}>
               {b.active ? <UserX className="size-4" aria-hidden /> : <UserCheck className="size-4" aria-hidden />}
               {b.active ? 'Desativar' : 'Ativar'}
             </Button>
@@ -148,7 +164,7 @@ export default function BarbersPage() {
               <Pencil className="size-4" aria-hidden /> Editar
             </Button>
             {confirmId === b.id ? (
-              <Button variant="danger" className="h-10 gap-1.5 px-2" onClick={() => remove(b)}>
+              <Button variant="danger" className="h-10 gap-1.5 px-2" loading={busy === `remove:${b.id}`} disabled={!!busy} onClick={() => remove(b)}>
                 <Trash2 className="size-4" aria-hidden /> Confirmar
               </Button>
             ) : (
@@ -233,7 +249,7 @@ function HoursEditor({ barber, onSaved }: { barber: Barber; onSaved: () => void 
         </div>
       ))}
       <ErrorText>{error}</ErrorText>
-      <Button onClick={save} disabled={saving} className="mt-2">
+      <Button onClick={save} loading={saving} className="mt-2">
         {saving ? 'Salvando…' : 'Salvar horários'}
       </Button>
     </div>

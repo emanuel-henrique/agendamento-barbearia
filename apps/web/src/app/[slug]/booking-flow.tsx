@@ -470,7 +470,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
               )}
             </div>
             {step === 3 ? (
-              <Button type="submit" form="booking" disabled={submitting} className="shrink-0 px-5 sm:px-6">
+              <Button type="submit" form="booking" loading={submitting} className="shrink-0 px-5 sm:px-6">
                 {submitting ? 'Agendando…' : 'Confirmar'}
               </Button>
             ) : (

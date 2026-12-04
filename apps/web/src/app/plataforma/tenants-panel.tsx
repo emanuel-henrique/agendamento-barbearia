@@ -345,7 +345,7 @@ function TenantSheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
           <section>
             <h3 className="mb-2 text-sm font-semibold">Ações</h3>
             <div className="grid grid-cols-2 gap-2">
-              <Button onClick={enterPanel} disabled={busy} className="col-span-2">
+              <Button onClick={enterPanel} loading={busy} className="col-span-2">
                 <LifeBuoy className="size-5" aria-hidden /> Entrar no painel (suporte)
               </Button>
               <a
@@ -357,11 +357,11 @@ function TenantSheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
                 <ExternalLink className="size-4" aria-hidden /> Ver página
               </a>
               {t.suspendedAt ? (
-                <Button variant="secondary" onClick={toggleSuspended} disabled={busy}>
+                <Button variant="secondary" onClick={toggleSuspended} loading={busy}>
                   <PlayCircle className="size-4" aria-hidden /> Reativar
                 </Button>
               ) : confirmSuspend ? (
-                <Button variant="danger" onClick={toggleSuspended} disabled={busy}>
+                <Button variant="danger" onClick={toggleSuspended} loading={busy}>
                   <Ban className="size-4" aria-hidden /> Confirmar
                 </Button>
               ) : (
@@ -520,7 +520,7 @@ function UserAccess({ user, onSaved }: { user: TenantUser; onSaved: () => void }
             <Button type="button" variant="secondary" className="h-10" onClick={() => setEditing(false)}>
               Cancelar
             </Button>
-            <Button disabled={saving} className="h-10 text-sm">
+            <Button loading={saving} className="h-10 text-sm">
               {saving ? 'Salvando…' : 'Salvar'}
             </Button>
           </div>

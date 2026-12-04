@@ -294,7 +294,7 @@ function NewCustomerSheet({ onClose, onCreated }: { onClose: () => void; onCreat
           autoComplete="off"
         />
         <ErrorText>{error}</ErrorText>
-        <Button disabled={busy}>{busy ? 'Salvando…' : 'Cadastrar cliente'}</Button>
+        <Button loading={busy}>{busy ? 'Salvando…' : 'Cadastrar cliente'}</Button>
       </form>
     </Sheet>
   );
@@ -317,7 +317,9 @@ function CustomerSheet({
   const tz = tenant.timezone;
   const [detail, setDetail] = useState<CustomerDetail | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  // Ação em andamento na ficha (para o spinner no botão certo)
+  const [busyAction, setBusyAction] = useState<string | null>(null);
+  const busy = busyAction !== null;
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState({ name: '', phone: '' });
   const [planId, setPlanId] = useState('');
@@ -345,8 +347,8 @@ function CustomerSheet({
   }, [plans, planId]);
 
   /** Executa uma ação, recarrega a ficha e avisa a lista */
-  async function run(action: () => Promise<unknown>) {
-    setBusy(true);
+  async function run(key: string, action: () => Promise<unknown>) {
+    setBusyAction(key);
     setError('');
     try {
       await action();
@@ -357,7 +359,7 @@ function CustomerSheet({
       setError(e instanceof Error ? e.message : 'Algo deu errado');
       return false;
     } finally {
-      setBusy(false);
+      setBusyAction(null);
     }
   }
 
@@ -377,7 +379,7 @@ function CustomerSheet({
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
-                if (await run(() => api(`/admin/customers/${id}`, { method: 'PUT', body: JSON.stringify(form) }))) setEditing(false);
+                if (await run('edit', () => api(`/admin/customers/${id}`, { method: 'PUT', body: JSON.stringify(form) }))) setEditing(false);
               }}
               className="flex flex-col gap-3"
             >
@@ -387,7 +389,7 @@ function CustomerSheet({
                 <Button type="button" variant="secondary" className="h-10" onClick={() => setEditing(false)}>
                   Cancelar
                 </Button>
-                <Button disabled={busy} className="h-10 text-sm">
+                <Button loading={busyAction === 'edit'} className="h-10 text-sm">
                   Salvar
                 </Button>
               </div>
@@ -480,11 +482,11 @@ function CustomerSheet({
                         <strong>Mensalidade paga</strong> em {fmtDay(sub.paidThisCycle.paidAt)} · {formatPrice(sub.paidThisCycle.amountCents)}
                       </span>
                       <button
-                        onClick={() => run(() => api(`/admin/subscriptions/payments/${sub.paidThisCycle!.id}`, { method: 'DELETE' }))}
+                        onClick={() => run('undo-pay', () => api(`/admin/subscriptions/payments/${sub.paidThisCycle!.id}`, { method: 'DELETE' }))}
                         disabled={busy}
                         className="shrink-0 text-xs font-semibold text-muted hover:underline"
                       >
-                        Desfazer
+                        {busyAction === 'undo-pay' ? 'Desfazendo…' : 'Desfazer'}
                       </button>
                     </div>
                   ) : (
@@ -500,7 +502,8 @@ function CustomerSheet({
                       <Button
                         className="mt-2 h-10 w-full text-sm"
                         disabled={busy}
-                        onClick={() => run(() => api(`/admin/subscriptions/${sub.id}/payments`, { method: 'POST', body: JSON.stringify({ method }) }))}
+                        loading={busyAction === 'pay'}
+                        onClick={() => run('pay', () => api(`/admin/subscriptions/${sub.id}/payments`, { method: 'POST', body: JSON.stringify({ method }) }))}
                       >
                         <CreditCard className="size-4" aria-hidden /> Registrar pagamento de {formatPrice(sub.priceCents)}
                       </Button>
@@ -513,8 +516,9 @@ function CustomerSheet({
                     variant="secondary"
                     className="h-10"
                     disabled={busy}
+                    loading={busyAction === 'pause'}
                     onClick={() =>
-                      run(() =>
+                      run('pause', () =>
                         api(`/admin/subscriptions/${sub.id}`, {
                           method: 'PATCH',
                           body: JSON.stringify({ status: sub.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE' }),
@@ -529,10 +533,11 @@ function CustomerSheet({
                     variant="danger"
                     className="h-10"
                     disabled={busy}
+                    loading={busyAction === 'cancel'}
                     onClick={() => {
                       if (!confirmCancel) return setConfirmCancel(true);
                       setConfirmCancel(false);
-                      run(() => api(`/admin/subscriptions/${sub.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELED' }) }));
+                      run('cancel', () => api(`/admin/subscriptions/${sub.id}`, { method: 'PATCH', body: JSON.stringify({ status: 'CANCELED' }) }));
                     }}
                   >
                     <X className="size-4" aria-hidden /> {confirmCancel ? 'Confirmar' : 'Cancelar plano'}
@@ -551,7 +556,7 @@ function CustomerSheet({
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  run(() => api('/admin/subscriptions', { method: 'POST', body: JSON.stringify({ customerId: id, planId, startedAt }) }));
+                  run('subscribe', () => api('/admin/subscriptions', { method: 'POST', body: JSON.stringify({ customerId: id, planId, startedAt }) }));
                 }}
                 className="flex flex-col gap-3 rounded-card bg-surface-muted p-4"
               >
@@ -568,7 +573,7 @@ function CustomerSheet({
                   <input type="date" value={startedAt} onChange={(e) => setStartedAt(e.target.value)} className={cx(inputClass, 'bg-surface')} required />
                 </Field>
                 {!c.phone && <p className="text-xs text-warning">Cadastre o WhatsApp do cliente (em Editar) para o plano ser reconhecido quando ele agendar.</p>}
-                <Button disabled={busy || !c.phone} className="h-11 text-sm">
+                <Button disabled={!c.phone} loading={busyAction === 'subscribe'} className="h-11 text-sm">
                   <BadgeCheck className="size-4" aria-hidden /> Assinar plano
                 </Button>
               </form>
@@ -809,9 +814,9 @@ function PlanSheet({
         )}
 
         <ErrorText>{error}</ErrorText>
-        <Button disabled={busy}>{busy ? 'Salvando…' : plan ? 'Salvar plano' : 'Criar plano'}</Button>
+        <Button loading={busy && !confirmDelete}>{busy && !confirmDelete ? 'Salvando…' : plan ? 'Salvar plano' : 'Criar plano'}</Button>
         {plan && (
-          <Button type="button" variant="danger" disabled={busy} onClick={() => (confirmDelete ? remove() : setConfirmDelete(true))}>
+          <Button type="button" variant="danger" disabled={busy} loading={busy && confirmDelete} onClick={() => (confirmDelete ? remove() : setConfirmDelete(true))}>
             <Trash2 className="size-4" aria-hidden /> {confirmDelete ? 'Confirmar exclusão' : 'Excluir plano'}
           </Button>
         )}

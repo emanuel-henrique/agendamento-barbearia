@@ -14,12 +14,39 @@ export function buttonClass(variant: ButtonVariant = 'primary', className?: stri
   );
 }
 
+/** Indicador de carregamento; herda a cor do texto */
+export function Spinner({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" aria-hidden className={cx('size-4 shrink-0 animate-spin', className)}>
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="3" opacity="0.25" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/**
+ * Botão padrão. Com `loading`, mostra o spinner no lugar do ícone, fica desativado
+ * (evita clique duplo) e avisa leitores de tela.
+ */
 export function Button({
   variant = 'primary',
   className,
+  loading = false,
+  disabled,
+  children,
   ...props
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant }) {
-  return <button {...props} className={buttonClass(variant, className)} />;
+}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
+  return (
+    <button
+      {...props}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={buttonClass(variant, cx(className, loading && 'cursor-wait [&>svg:not(.animate-spin)]:hidden'))}
+    >
+      {loading && <Spinner />}
+      {children}
+    </button>
+  );
 }
 
 export function Field({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {

@@ -7,7 +7,7 @@ import { brandStyle } from '@/lib/brand';
 import { resizeImage } from '@/lib/image';
 import { PhoneInput } from '@/components/phone-input';
 import type { ShopSettings } from '@/lib/types';
-import { Button, Card, ErrorText, Field, Input, cx, initials, inputClass } from '@/components/ui';
+import { Button, Card, ErrorText, Field, Input, Spinner, cx, initials, inputClass } from '@/components/ui';
 import { useAdmin } from '../admin-context';
 
 const PRESETS = ['#E11D48', '#1A1A1A', '#B45309', '#047857', '#1D4ED8', '#7C3AED'];
@@ -157,7 +157,7 @@ export default function AjustesPage() {
           </div>
 
           <ErrorText>{error}</ErrorText>
-          <Button disabled={saving || !validColor}>
+          <Button disabled={!validColor} loading={saving}>
             {saved ? <Check className="size-5" aria-hidden /> : null}
             {saving ? 'Salvando…' : saved ? 'Alterações salvas' : 'Salvar alterações'}
           </Button>
@@ -241,7 +241,11 @@ function ImageField({
             Enviar
           </span>
         )}
-        {busy && <span className="absolute inset-0 flex items-center justify-center bg-surface/70 text-xs font-semibold text-ink">Enviando…</span>}
+        {busy && (
+          <span className="absolute inset-0 flex items-center justify-center gap-1.5 bg-surface/75 text-xs font-semibold text-ink">
+            <Spinner /> Enviando…
+          </span>
+        )}
       </button>
       <input
         ref={input}

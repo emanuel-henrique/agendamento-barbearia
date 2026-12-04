@@ -7,7 +7,7 @@ import { ArrowLeft, CalendarDays, Contact, Eye, LifeBuoy, LogOut, Scissors, Sett
 import { api, supportSession, tokenStore } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import type { Me, MeResponse } from '@/lib/types';
-import { cx, initials } from '@/components/ui';
+import { cx, initials, Spinner } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { AdminContext } from './admin-context';
 
@@ -59,7 +59,11 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   );
 
   if (!me) {
-    return <div className="flex min-h-dvh items-center justify-center bg-page text-sm text-muted">Carregando…</div>;
+    return (
+      <div className="flex min-h-dvh items-center justify-center gap-2 bg-page text-sm text-muted" role="status">
+        <Spinner className="size-5" /> Carregando…
+      </div>
+    );
   }
 
   function logout() {

@@ -19,7 +19,7 @@ import {
 import type { Appointment, AppointmentStatus } from '@/lib/types';
 import { MonthCalendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
-import { Button, Card, Chip, EmptyState, ErrorText, cx } from '@/components/ui';
+import { Button, Card, Chip, EmptyState, ErrorText, Spinner, cx } from '@/components/ui';
 import { useMe } from './admin-context';
 import { NewAppointmentSheet } from './new-appointment-sheet';
 
@@ -71,14 +71,14 @@ export default function AgendaPage() {
 
   const load = useCallback(() => {
     setError('');
-    api<{ appointments: Appointment[] }>(`/admin/appointments?date=${date}`)
+    return api<{ appointments: Appointment[] }>(`/admin/appointments?date=${date}`)
       .then((r) => setItems(r.appointments))
       .catch((e) => setError(e.message));
   }, [date]);
 
   const refresh = () => {
-    load();
     setReloadKey((k) => k + 1);
+    return load();
   };
 
   const goTo = (d: string) => {
@@ -95,12 +95,18 @@ export default function AgendaPage() {
     load();
   }, [load]);
 
+  // Ação em andamento: "<id do agendamento>:<status>", para mostrar o spinner no botão clicado
+  const [pending, setPending] = useState<string | null>(null);
+
   async function setStatus(id: string, status: AppointmentStatus) {
+    setPending(`${id}:${status}`);
     try {
       await api(`/admin/appointments/${id}/status`, { method: 'PATCH', body: JSON.stringify({ status }) });
-      refresh();
+      await refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Erro ao atualizar');
+    } finally {
+      setPending(null);
     }
   }
 
@@ -295,13 +301,13 @@ export default function AgendaPage() {
             </div>
             {open ? (
               <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-[13px] font-semibold">
-                <ActionButton onClick={() => setStatus(a.id, 'COMPLETED')} className="bg-success-soft text-success" icon={<Check className="size-4" />}>
+                <ActionButton loading={pending === `${a.id}:COMPLETED`} disabled={!!pending?.startsWith(a.id)} onClick={() => setStatus(a.id, 'COMPLETED')} className="bg-success-soft text-success" icon={<Check className="size-4" />}>
                   Concluir
                 </ActionButton>
-                <ActionButton onClick={() => setStatus(a.id, 'NO_SHOW')} className="bg-surface-muted text-ink" icon={<UserX className="size-4" />}>
+                <ActionButton loading={pending === `${a.id}:NO_SHOW`} disabled={!!pending?.startsWith(a.id)} onClick={() => setStatus(a.id, 'NO_SHOW')} className="bg-surface-muted text-ink" icon={<UserX className="size-4" />}>
                   Faltou
                 </ActionButton>
-                <ActionButton onClick={() => setStatus(a.id, 'CANCELED')} className="bg-danger-soft text-danger" icon={<X className="size-4" />}>
+                <ActionButton loading={pending === `${a.id}:CANCELED`} disabled={!!pending?.startsWith(a.id)} onClick={() => setStatus(a.id, 'CANCELED')} className="bg-danger-soft text-danger" icon={<X className="size-4" />}>
                   Cancelar
                 </ActionButton>
               </div>
@@ -309,21 +315,21 @@ export default function AgendaPage() {
               <div className="mt-4 border-t border-line pt-3">
                 <p className="mb-2 text-[13px] text-muted">Alterar status de “{STATUS[a.status].label}” para:</p>
                 <div className="grid grid-cols-2 gap-2 text-[13px] font-semibold sm:grid-cols-4">
-                  <ActionButton onClick={() => changeStatus(a.id, 'SCHEDULED')} className="bg-brand-soft text-brand" icon={<RotateCcw className="size-4" />}>
+                  <ActionButton loading={pending === `${a.id}:SCHEDULED`} disabled={!!pending?.startsWith(a.id)} onClick={() => changeStatus(a.id, 'SCHEDULED')} className="bg-brand-soft text-brand" icon={<RotateCcw className="size-4" />}>
                     Reabrir
                   </ActionButton>
                   {a.status !== 'COMPLETED' && (
-                    <ActionButton onClick={() => changeStatus(a.id, 'COMPLETED')} className="bg-success-soft text-success" icon={<Check className="size-4" />}>
+                    <ActionButton loading={pending === `${a.id}:COMPLETED`} disabled={!!pending?.startsWith(a.id)} onClick={() => changeStatus(a.id, 'COMPLETED')} className="bg-success-soft text-success" icon={<Check className="size-4" />}>
                       Concluído
                     </ActionButton>
                   )}
                   {a.status !== 'NO_SHOW' && (
-                    <ActionButton onClick={() => changeStatus(a.id, 'NO_SHOW')} className="bg-surface-muted text-ink" icon={<UserX className="size-4" />}>
+                    <ActionButton loading={pending === `${a.id}:NO_SHOW`} disabled={!!pending?.startsWith(a.id)} onClick={() => changeStatus(a.id, 'NO_SHOW')} className="bg-surface-muted text-ink" icon={<UserX className="size-4" />}>
                       Faltou
                     </ActionButton>
                   )}
                   {a.status !== 'CANCELED' && (
-                    <ActionButton onClick={() => changeStatus(a.id, 'CANCELED')} className="bg-danger-soft text-danger" icon={<X className="size-4" />}>
+                    <ActionButton loading={pending === `${a.id}:CANCELED`} disabled={!!pending?.startsWith(a.id)} onClick={() => changeStatus(a.id, 'CANCELED')} className="bg-danger-soft text-danger" icon={<X className="size-4" />}>
                       Cancelado
                     </ActionButton>
                   )}
@@ -349,10 +355,33 @@ export default function AgendaPage() {
   );
 }
 
-function ActionButton({ onClick, className, icon, children }: { onClick: () => void; className: string; icon: React.ReactNode; children: React.ReactNode }) {
+function ActionButton({
+  onClick,
+  className,
+  icon,
+  children,
+  loading = false,
+  disabled = false,
+}: {
+  onClick: () => void;
+  className: string;
+  icon: React.ReactNode;
+  children: React.ReactNode;
+  loading?: boolean;
+  disabled?: boolean;
+}) {
   return (
-    <button onClick={onClick} className={cx('inline-flex h-10 items-center justify-center gap-1.5 rounded-control transition-opacity active:opacity-70', className)}>
-      {icon}
+    <button
+      onClick={onClick}
+      disabled={disabled || loading}
+      aria-busy={loading || undefined}
+      className={cx(
+        'inline-flex h-10 items-center justify-center gap-1.5 rounded-control transition-opacity active:opacity-70 disabled:cursor-not-allowed disabled:opacity-60',
+        loading && 'cursor-wait',
+        className,
+      )}
+    >
+      {loading ? <Spinner /> : icon}
       {children}
     </button>
   );

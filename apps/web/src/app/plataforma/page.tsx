@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation';
 import { LayoutDashboard, Link2, LogOut, Store, type LucideIcon } from 'lucide-react';
 import { api, supportSession, tokenStore } from '@/lib/api';
 import type { MeResponse } from '@/lib/types';
-import { cx } from '@/components/ui';
+import { cx, Spinner } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { OverviewPanel } from './overview-panel';
 import { TenantsPanel } from './tenants-panel';
@@ -60,7 +60,11 @@ export default function PlataformaPage() {
   }, [router]);
 
   if (!me) {
-    return <div className="flex min-h-dvh items-center justify-center bg-page text-sm text-muted">Carregando…</div>;
+    return (
+      <div className="flex min-h-dvh items-center justify-center gap-2 bg-page text-sm text-muted" role="status">
+        <Spinner className="size-5" /> Carregando…
+      </div>
+    );
   }
 
   function logout() {

@@ -49,7 +49,7 @@ export default function LoginPage() {
         <Input label="E-mail" type="email" placeholder="dono@barbearia.com" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="email" />
         <Input label="Senha" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" />
         <ErrorText>{error}</ErrorText>
-        <Button disabled={loading} className="mt-2">
+        <Button loading={loading} className="mt-2">
           {loading ? 'Entrando…' : 'Entrar no Painel'}
         </Button>
       </form>

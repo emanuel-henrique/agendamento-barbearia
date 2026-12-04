@@ -174,3 +174,10 @@ input:-webkit-autofill:focus {
 :root[data-theme="dark"] input[type="time"]::-webkit-calendar-picker-indicator {
   filter: invert(1);
 }
+
+/* Barra de carregamento global */
+@keyframes loading-bar {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(400%); }
+}
+.loading-bar { animation: loading-bar 1.1s ease-in-out infinite; }

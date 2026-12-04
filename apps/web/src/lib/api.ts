@@ -44,7 +44,31 @@ export class ApiError extends Error {
   }
 }
 
+/** Requisições em andamento: alimenta a barra de carregamento global */
+let pending = 0;
+const listeners = new Set<(n: number) => void>();
+export function onApiActivity(fn: (n: number) => void) {
+  listeners.add(fn);
+  fn(pending);
+  return () => {
+    listeners.delete(fn);
+  };
+}
+function track(delta: number) {
+  pending = Math.max(0, pending + delta);
+  listeners.forEach((fn) => fn(pending));
+}
+
 export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  track(1);
+  try {
+    return await request<T>(path, init);
+  } finally {
+    track(-1);
+  }
+}
+
+async function request<T>(path: string, init: RequestInit): Promise<T> {
   const headers = new Headers(init.headers);
   // FormData (upload) define o próprio Content-Type com o boundary
   if (typeof init.body === 'string') headers.set('Content-Type', 'application/json');

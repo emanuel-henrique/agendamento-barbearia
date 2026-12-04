@@ -5,7 +5,7 @@ import { Check, Clock, Eye, EyeOff, Pencil, Plus, Scissors, Trash2 } from 'lucid
 import { api } from '@/lib/api';
 import { formatPrice, parsePrice } from '@/lib/format';
 import type { Service } from '@/lib/types';
-import { Button, Card, EmptyState, ErrorText, Input, cx } from '@/components/ui';
+import { Button, Card, EmptyState, ErrorText, Input, Spinner, cx } from '@/components/ui';
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[] | null>(null);
@@ -16,6 +16,7 @@ export default function ServicesPage() {
   const [saving, setSaving] = useState(false);
   const [editId, setEditId] = useState<string | null>(null);
   const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
 
   const load = () =>
     api<{ services: Service[] }>('/admin/services')
@@ -48,16 +49,20 @@ export default function ServicesPage() {
   }
 
   async function toggle(s: Service) {
+    setBusy(`toggle:${s.id}`);
     try {
       await api(`/admin/services/${s.id}`, { method: 'PUT', body: JSON.stringify({ active: !s.active }) });
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao atualizar');
+    } finally {
+      setBusy(null);
     }
   }
 
   async function remove(s: Service) {
     setError('');
+    setBusy(`remove:${s.id}`);
     try {
       await api(`/admin/services/${s.id}`, { method: 'DELETE' });
       await load();
@@ -65,6 +70,7 @@ export default function ServicesPage() {
       setError(err instanceof Error ? err.message : 'Erro ao excluir');
     } finally {
       setConfirmId(null);
+      setBusy(null);
     }
   }
 
@@ -79,7 +85,7 @@ export default function ServicesPage() {
             <Input label="Duração (min)" type="number" inputMode="numeric" min={5} step={5} value={duration} onChange={(e) => setDuration(e.target.value)} required />
             <Input label="Preço (R$)" inputMode="decimal" placeholder="40,00" value={price} onChange={(e) => setPrice(e.target.value)} required />
           </div>
-          <Button disabled={saving}>
+          <Button loading={saving}>
             <Plus className="size-5" aria-hidden />
             {saving ? 'Salvando…' : 'Adicionar serviço'}
           </Button>
@@ -87,6 +93,8 @@ export default function ServicesPage() {
       </Card>
 
       <ErrorText>{error}</ErrorText>
+
+      {services === null && !error && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-28 animate-pulse rounded-card bg-surface" />)}
 
       {services && services.length > 0 && (
         <Card className="px-5 py-0">
@@ -131,18 +139,22 @@ export default function ServicesPage() {
                 </button>
                 <button
                   onClick={() => toggle(s)}
+                  disabled={!!busy}
+                  aria-busy={busy === `toggle:${s.id}` || undefined}
                   aria-label={s.active ? `Ocultar ${s.name}` : `Mostrar ${s.name}`}
-                  className={iconBtn}
+                  className={cx(iconBtn, 'disabled:opacity-60')}
                 >
-                  {s.active ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
+                  {busy === `toggle:${s.id}` ? <Spinner className="size-5" /> : s.active ? <Eye className="size-5" /> : <EyeOff className="size-5" />}
                 </button>
                 {confirmId === s.id ? (
                   <button
                     onClick={() => remove(s)}
+                    disabled={!!busy}
+                    aria-busy={busy === `remove:${s.id}` || undefined}
                     aria-label={`Confirmar exclusão de ${s.name}`}
-                    className="flex h-11 shrink-0 items-center gap-1 rounded-control bg-danger-soft px-3 text-sm font-semibold text-danger"
+                    className="flex h-11 shrink-0 items-center gap-1 rounded-control bg-danger-soft px-3 text-sm font-semibold text-danger disabled:opacity-60"
                   >
-                    <Trash2 className="size-4" aria-hidden /> Excluir?
+                    {busy === `remove:${s.id}` ? <Spinner /> : <Trash2 className="size-4" aria-hidden />} Excluir?
                   </button>
                 ) : (
                   <button
@@ -208,7 +220,7 @@ function EditService({ service, onCancel, onSaved }: { service: Service; onCance
         <Button type="button" variant="secondary" onClick={onCancel}>
           Cancelar
         </Button>
-        <Button disabled={saving}>
+        <Button loading={saving}>
           <Check className="size-5" aria-hidden />
           {saving ? 'Salvando…' : 'Salvar'}
         </Button>

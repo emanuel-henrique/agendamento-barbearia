@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from 'next';
 import { Poppins } from 'next/font/google';
 import './globals.css';
 import { themeScript } from '@/lib/theme';
+import { LoadingBar } from '@/components/loading-bar';
 
 const poppins = Poppins({
   subsets: ['latin'],
@@ -31,7 +32,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-dvh font-sans">{children}</body>
+      <body className="min-h-dvh font-sans">
+        <LoadingBar />
+        {children}
+      </body>
     </html>
   );
 }
