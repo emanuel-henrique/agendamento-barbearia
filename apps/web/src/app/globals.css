@@ -181,3 +181,10 @@ input:-webkit-autofill:focus {
   to { transform: translateX(400%); }
 }
 .loading-bar { animation: loading-bar 1.1s ease-in-out infinite; }
+
+/* Chip selecionado em telas "tinta" (plataforma): preenchido, sem contorno branco/preto pesado */
+[data-ink-scope] .chip-on {
+  background: var(--text);
+  color: var(--surface);
+  box-shadow: none;
+}

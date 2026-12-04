@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { minutesToTime, timeToMinutes } from '@/lib/format';
 import type { Barber } from '@/lib/types';
 import { Button, Card, ErrorText, cx, initials, inputClass } from '@/components/ui';
+import { Bone } from '@/components/skeleton';
 
 const WEEKDAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 
@@ -117,7 +118,23 @@ export default function BarbersPage() {
 
       <ErrorText>{error}</ErrorText>
 
-      {barbers === null && !error && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-36 animate-pulse rounded-card bg-surface" />)}
+      {barbers === null && !error &&
+        [0, 1].map((i) => (
+          <div key={i} role="status" aria-label="Carregando" className="rounded-card bg-surface p-5 border border-line">
+            <div className="flex items-center gap-3">
+              <Bone className="size-12 shrink-0 rounded-chip" />
+              <div className="flex flex-1 flex-col gap-2">
+                <Bone className="h-4 w-1/3" />
+                <Bone className="h-3 w-1/2" />
+              </div>
+            </div>
+            <div className="mt-3 grid grid-cols-2 gap-2">
+              {[0, 1, 2, 3].map((j) => (
+                <Bone key={j} className="h-10 rounded-control" />
+              ))}
+            </div>
+          </div>
+        ))}
 
       {barbers?.map((b) => (
         <Card key={b.id}>

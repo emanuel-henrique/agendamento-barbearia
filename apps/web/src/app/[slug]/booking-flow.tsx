@@ -1,18 +1,25 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { CalendarCheck, CalendarDays, Check, ChevronLeft, Clock, MapPin, Scissors, User } from 'lucide-react';
+import { ArrowRight, CalendarCheck, CalendarDays, Check, ChevronLeft, Clock, MapPin, Moon, Scissors, Sun, Sunset, User } from 'lucide-react';
 import { MonthCalendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import { addDays, formatDayLabel, formatPrice, formatTime, ymd } from '@/lib/format';
 import type { Barber, PublicShop, Service } from '@/lib/types';
-import { Button, Chip, EmptyState, ErrorText, Input, cx, initials } from '@/components/ui';
+import { Button, EmptyState, ErrorText, Input, Spinner, cx, initials } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { PhoneInput } from '@/components/phone-input';
 
 const DAYS_AHEAD = 14;
+
+/** Agrupa os horários em períodos do dia, para não virar um paredão de botões */
+const PERIODS = [
+  { id: 'manha', label: 'Manhã', icon: Sun, from: 0, to: 12 },
+  { id: 'tarde', label: 'Tarde', icon: Sunset, from: 12, to: 18 },
+  { id: 'noite', label: 'Noite', icon: Moon, from: 18, to: 24 },
+] as const;
 
 const STEPS = [
   { label: 'Serviço', title: 'Escolha o serviço' },
@@ -50,6 +57,9 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
   const [reload, setReload] = useState(0);
   const [calendarOpen, setCalendarOpen] = useState(false);
   const advanceTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  // Busca automática do primeiro dia com horário livre (desligada quando o cliente escolhe um dia)
+  const autoSearch = useRef(false);
+  const dayStrip = useRef<HTMLDivElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
 
   const today = useMemo(() => ymd(new Date(), tz), [tz]);
@@ -89,16 +99,46 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
       return;
     }
     let cancelled = false;
+    let skipping = false;
     setLoadingSlots(true);
     const qs = new URLSearchParams({ serviceId: service.id, barberId: barber.id, date });
     api<{ slots: string[] }>(`/public/${shop.slug}/availability?${qs}`)
-      .then((r) => !cancelled && setSlots(r.slots))
+      .then((r) => {
+        if (cancelled) return;
+        // Dia fechado ou lotado na busca automática: tenta o seguinte
+        if (autoSearch.current && r.slots.length === 0 && date < addDays(today, DAYS_AHEAD - 1) && date < maxDate) {
+          skipping = true;
+          setDate(addDays(date, 1));
+          return;
+        }
+        autoSearch.current = false;
+        setSlots(r.slots);
+      })
       .catch((e) => !cancelled && setError(e.message))
-      .finally(() => !cancelled && setLoadingSlots(false));
+      .finally(() => !cancelled && !skipping && setLoadingSlots(false));
     return () => {
       cancelled = true;
     };
-  }, [service, barber, date, shop.slug, reload]);
+  }, [service, barber, date, shop.slug, reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Ao chegar na etapa de horário sem dia escolhido, já procura o primeiro dia com vaga
+  useEffect(() => {
+    if (step === 2 && service && barber && !date) {
+      autoSearch.current = true;
+      setDate(today);
+    }
+  }, [step, service, barber, date, today]);
+
+  // Mantém o dia escolhido visível na faixa de dias
+  useEffect(() => {
+    if (!date) return;
+    dayStrip.current?.querySelector(`[data-day="${date}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+  }, [date]);
+
+  function chooseDate(d: string) {
+    autoSearch.current = false;
+    setDate(d);
+  }
 
   function pickService(s: Service) {
     setService(s);
@@ -326,27 +366,43 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
 
               {step === 2 && (
                 <>
-                  <div className="no-scrollbar -mx-5 flex gap-2.5 overflow-x-auto px-5 pb-1 md:mx-0 md:px-0">
-                    <Chip
+                  <div className="mb-2 flex items-center justify-between gap-3">
+                    <p className="text-[13px] font-semibold text-muted first-letter:uppercase">
+                      {formatDayLabel(date ?? today, { month: 'long', year: 'numeric' })}
+                    </p>
+                    <button
+                      type="button"
                       onClick={() => setCalendarOpen(true)}
-                      aria-label="Escolher no calendário"
-                      className="flex h-16 w-16 shrink-0 flex-col items-center justify-center gap-0.5"
+                      className="inline-flex h-9 items-center gap-1.5 rounded-chip px-2.5 text-[13px] font-semibold text-brand hover:bg-brand-soft"
                     >
-                      <CalendarDays className="size-5 text-brand" aria-hidden />
-                      <span className="text-[11px] font-semibold">Calendário</span>
-                    </Chip>
+                      <CalendarDays className="size-4" aria-hidden /> Outra data
+                    </button>
+                  </div>
+                  <div
+                    ref={dayStrip}
+                    className="no-scrollbar -mx-5 flex snap-x gap-2 overflow-x-auto px-5 pb-1 [mask-image:linear-gradient(to_right,#000_calc(100%-28px),transparent)] md:mx-0 md:px-0 md:[mask-image:none]"
+                  >
                     {[...(date && !days.includes(date) ? [date] : []), ...days].map((d) => {
                       const [wd, rest] = formatDayLabel(d).split(', ');
+                      const selected = date === d;
                       return (
-                        <Chip
+                        <button
                           key={d}
-                          selected={date === d}
-                          onClick={() => setDate(d)}
-                          className="flex h-16 w-14 shrink-0 flex-col items-center justify-center"
+                          type="button"
+                          data-day={d}
+                          aria-pressed={selected}
+                          aria-label={formatDayLabel(d, { weekday: 'long', day: 'numeric', month: 'long' })}
+                          onClick={() => chooseDate(d)}
+                          className={cx(
+                            'flex h-[68px] w-[58px] shrink-0 snap-start flex-col items-center justify-center gap-0.5 rounded-chip transition-colors duration-150',
+                            selected ? 'bg-brand text-on-brand shadow-[0_6px_16px_-6px_var(--brand)]' : 'bg-surface-muted text-ink hover:bg-line',
+                          )}
                         >
-                          <span className="text-[11px] uppercase text-muted">{d === today ? 'hoje' : wd?.replace('.', '')}</span>
-                          <span className="text-lg font-semibold leading-tight">{rest?.split(' ')[0]}</span>
-                        </Chip>
+                          <span className={cx('text-[11px] font-medium uppercase', selected ? 'opacity-90' : 'text-muted')}>
+                            {d === today ? 'hoje' : d === addDays(today, 1) ? 'amanhã' : wd?.replace('.', '')}
+                          </span>
+                          <span className="text-xl leading-tight font-bold">{rest?.split(' ')[0]}</span>
+                        </button>
                       );
                     })}
                   </div>
@@ -358,47 +414,84 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                       min={today}
                       max={maxDate}
                       onChange={(d) => {
-                        setDate(d);
+                        chooseDate(d);
                         setCalendarOpen(false);
                       }}
                     />
                     <p className="mt-3 text-center text-xs text-muted">Agendamentos com até {shop.maxDaysAhead} dias de antecedência</p>
                   </Sheet>
 
-                  {!date && (
-                    <p className="mt-5 rounded-card bg-surface-muted px-4 py-6 text-center text-sm text-muted">
-                      Escolha um dia para ver os horários livres.
-                    </p>
-                  )}
-
-                  {date && (
-                    <div className="mt-5">
-                      <p className="mb-3 text-[13px] font-medium text-muted first-letter:uppercase">
-                        {formatDayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })}
-                      </p>
-                      {loadingSlots && (
+                  <div className="mt-6">
+                    {loadingSlots || !date ? (
+                      <div role="status" aria-label="Procurando horários livres">
+                        <p className="mb-3 inline-flex items-center gap-2 text-[13px] font-medium text-muted">
+                          <Spinner /> {autoSearch.current ? 'Procurando o primeiro horário livre…' : 'Carregando horários…'}
+                        </p>
                         <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
                           {Array.from({ length: 8 }, (_, i) => (
                             <div key={i} className="h-11 animate-pulse rounded-chip bg-surface-muted" />
                           ))}
                         </div>
-                      )}
-                      {!loadingSlots && slots?.length === 0 && (
-                        <EmptyState icon={<CalendarCheck className="size-5" />} title="Sem horários livres">
-                          Tente outro dia{singleBarber ? '' : ' ou outro profissional'}.
+                      </div>
+                    ) : slots?.length === 0 ? (
+                      <div className="rounded-card bg-surface-muted px-4 py-2">
+                        <EmptyState icon={<CalendarCheck className="size-5" />} title="Sem horários livres neste dia">
+                          Escolha outro dia{singleBarber ? '' : ' ou outro profissional'}.
                         </EmptyState>
-                      )}
-                      {!loadingSlots && slots && slots.length > 0 && (
-                        <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
-                          {slots.map((s) => (
-                            <Chip key={s} selected={slot === s} onClick={() => pickSlot(s)} className="h-11">
-                              {formatTime(s, tz)}
-                            </Chip>
-                          ))}
+                        {date < maxDate && (
+                          <Button variant="secondary" className="mx-auto mb-4 flex h-10 bg-surface" onClick={() => chooseDate(addDays(date, 1))}>
+                            Ver próximo dia <ArrowRight className="size-4" aria-hidden />
+                          </Button>
+                        )}
+                      </div>
+                    ) : (
+                      slots && (
+                        <div className="flex flex-col gap-5">
+                          <p className="text-[13px] text-muted">
+                            <span className="inline-block font-semibold text-ink first-letter:uppercase">
+                              {formatDayLabel(date, { weekday: 'long', day: 'numeric', month: 'long' })}
+                            </span>{' '}
+                            · {slots.length} {slots.length === 1 ? 'horário livre' : 'horários livres'}
+                          </p>
+                          {PERIODS.map((period) => {
+                            const list = slots.filter((s) => {
+                              const h = Number(formatTime(s, tz).slice(0, 2));
+                              return h >= period.from && h < period.to;
+                            });
+                            if (list.length === 0) return null;
+                            const Icon = period.icon;
+                            return (
+                              <section key={period.id} aria-label={period.label}>
+                                <h3 className="mb-2 flex items-center gap-1.5 text-[13px] font-semibold">
+                                  <Icon className="size-4 text-muted" aria-hidden /> {period.label}
+                                  <span className="font-normal text-muted">· {list.length}</span>
+                                </h3>
+                                <div className="grid grid-cols-4 gap-2 sm:grid-cols-6">
+                                  {list.map((s) => {
+                                    const selected = slot === s;
+                                    return (
+                                      <button
+                                        key={s}
+                                        type="button"
+                                        aria-pressed={selected}
+                                        onClick={() => pickSlot(s)}
+                                        className={cx(
+                                          'h-11 rounded-chip text-[15px] font-semibold tabular-nums transition-colors duration-150',
+                                          selected ? 'bg-brand text-on-brand' : 'bg-surface-muted text-ink hover:bg-line',
+                                        )}
+                                      >
+                                        {formatTime(s, tz)}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </section>
+                            );
+                          })}
                         </div>
-                      )}
-                    </div>
-                  )}
+                      )
+                    )}
+                  </div>
                 </>
               )}
 

@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { formatPrice, parsePrice } from '@/lib/format';
 import type { Service } from '@/lib/types';
 import { Button, Card, EmptyState, ErrorText, Input, Spinner, cx } from '@/components/ui';
+import { SkeletonList } from '@/components/skeleton';
 
 export default function ServicesPage() {
   const [services, setServices] = useState<Service[] | null>(null);
@@ -94,7 +95,7 @@ export default function ServicesPage() {
 
       <ErrorText>{error}</ErrorText>
 
-      {services === null && !error && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-28 animate-pulse rounded-card bg-surface" />)}
+      {services === null && !error && <SkeletonList rows={4} avatar={false} />}
 
       {services && services.length > 0 && (
         <Card className="px-5 py-0">

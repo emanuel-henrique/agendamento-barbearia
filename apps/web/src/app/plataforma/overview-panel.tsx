@@ -5,6 +5,7 @@ import { AlertTriangle, ArrowRight, CalendarCheck, CheckCircle2, Clock, Link2, M
 import { api } from '@/lib/api';
 import { formatPrice } from '@/lib/format';
 import { Card, ErrorText, cx } from '@/components/ui';
+import { Bone, SkeletonCard } from '@/components/skeleton';
 import { timeAgo, whatsappHref, type PlatformTab } from './util';
 
 interface Overview {
@@ -39,10 +40,21 @@ export function OverviewPanel({ onNavigate }: { onNavigate: (tab: PlatformTab, t
 
   if (!data) {
     return (
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" aria-busy="true" aria-label="Carregando indicadores">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 animate-pulse rounded-card bg-surface" />
-        ))}
+      <div className="flex flex-col gap-4" role="status" aria-label="Carregando indicadores">
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="flex h-[101px] flex-col gap-2.5 rounded-card bg-surface p-4 border border-line">
+              <Bone className="h-3.5 w-2/3" />
+              <Bone className="h-6 w-1/3" />
+              <Bone className="h-3 w-3/4" />
+            </div>
+          ))}
+        </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          <SkeletonCard lines={5} className="h-[268px]" />
+          <SkeletonCard lines={5} className="h-[268px]" />
+        </div>
+        <SkeletonCard lines={3} />
       </div>
     );
   }

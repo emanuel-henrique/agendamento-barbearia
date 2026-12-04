@@ -101,7 +101,8 @@ export function Chip({
       {...props}
       className={cx(
         'rounded-chip text-sm text-ink transition-colors duration-150',
-        selected ? 'bg-brand-soft font-semibold ring-1 ring-brand' : 'bg-surface-muted font-medium',
+        // chip-on: no painel da plataforma (tinta) vira preenchido em vez de contorno, ver globals.css
+        selected ? 'chip-on bg-brand-soft font-semibold ring-1 ring-brand' : 'bg-surface-muted font-medium',
         className,
       )}
     />

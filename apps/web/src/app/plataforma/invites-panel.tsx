@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Ban, Check, Copy, Link2, MessageCircle, Plus, RefreshCw } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Button, Card, Chip, EmptyState, ErrorText, Field, Input, cx, inputClass } from '@/components/ui';
+import { SkeletonList } from '@/components/skeleton';
 import { formatDate } from './util';
 
 type InviteStatus = 'pending' | 'used' | 'expired' | 'revoked';
@@ -203,7 +204,7 @@ export function InvitesPanel() {
 
       <ErrorText>{error}</ErrorText>
 
-      {invites === null && Array.from({ length: 3 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-card bg-surface" />)}
+      {invites === null && <SkeletonList rows={3} avatar={false} />}
 
       {invites?.length === 0 && (
         <Card>

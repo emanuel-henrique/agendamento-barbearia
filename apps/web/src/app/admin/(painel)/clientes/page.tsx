@@ -9,6 +9,7 @@ import type { AppointmentStatus, Service } from '@/lib/types';
 import { Sheet } from '@/components/sheet';
 import { PhoneInput } from '@/components/phone-input';
 import { Button, Card, Chip, EmptyState, ErrorText, Field, Input, cx, initials, inputClass } from '@/components/ui';
+import { SkeletonList } from '@/components/skeleton';
 import { useMe } from '../admin-context';
 
 // ---------- Tipos ----------
@@ -182,7 +183,7 @@ function CustomersTab({ plans, onGoToPlans, onChanged }: { plans: Plan[]; onGoTo
 
       <ErrorText>{error}</ErrorText>
 
-      {!data && !error && Array.from({ length: 4 }, (_, i) => <div key={i} className="h-16 animate-pulse rounded-card bg-surface" />)}
+      {!data && !error && <SkeletonList rows={5} />}
 
       {data?.customers.length === 0 && (
         <Card>

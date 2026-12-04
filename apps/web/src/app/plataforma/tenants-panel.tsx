@@ -7,6 +7,7 @@ import { api, supportSession } from '@/lib/api';
 import { formatPhone, formatPrice } from '@/lib/format';
 import { Sheet } from '@/components/sheet';
 import { Button, Card, Chip, EmptyState, ErrorText, Input, cx, initials, inputClass } from '@/components/ui';
+import { Bone, SkeletonList } from '@/components/skeleton';
 import { onColor } from '@/lib/brand';
 import { INK_STYLE, formatDate, timeAgo, whatsappHref } from './util';
 
@@ -124,7 +125,7 @@ export function TenantsPanel({ initialTenantId }: { initialTenantId: string | nu
 
       <ErrorText>{error}</ErrorText>
 
-      {!data && !error && Array.from({ length: 4 }, (_, i) => <div key={i} className="h-20 animate-pulse rounded-card bg-surface" />)}
+      {!data && !error && <SkeletonList rows={4} />}
 
       {data && data.tenants.length === 0 && (
         <Card>
@@ -283,7 +284,41 @@ function TenantSheet({ id, onClose, onChanged }: { id: string; onClose: () => vo
 
   return (
     <Sheet open onClose={onClose} title={t?.name ?? 'Barbearia'} style={INK_STYLE}>
-      {!detail && !error && <div className="h-48 animate-pulse rounded-card bg-surface-muted" />}
+      {!detail && !error && (
+        <div role="status" aria-label="Carregando" className="flex flex-col gap-5">
+          <div className="flex items-center gap-3">
+            <Bone className="size-14 shrink-0 rounded-logo" />
+            <div className="flex flex-1 flex-col gap-2">
+              <Bone className="h-3.5 w-1/4" />
+              <Bone className="h-3.5 w-2/5" />
+              <Bone className="h-4 w-14 rounded-tag" />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            {[0, 1, 2].map((i) => (
+              <Bone key={i} className="h-[52px] rounded-control" />
+            ))}
+          </div>
+          <div className="flex flex-col gap-2.5">
+            <Bone className="h-4 w-1/3" />
+            {[0, 1, 2, 3].map((i) => (
+              <Bone key={i} className={cx('h-3.5', i % 2 ? 'w-1/2' : 'w-2/3')} />
+            ))}
+          </div>
+          <div className="flex flex-col gap-2">
+            <Bone className="h-4 w-1/4" />
+            <Bone className="h-[62px] rounded-control" />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Bone className="h-4 w-1/5" />
+            <Bone className="h-12 rounded-control" />
+            <div className="grid grid-cols-2 gap-2">
+              <Bone className="h-12 rounded-control" />
+              <Bone className="h-12 rounded-control" />
+            </div>
+          </div>
+        </div>
+      )}
       {t && s && (
         <div className="flex flex-col gap-5">
           <div className="flex items-center gap-3">
