@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, CalendarClock, Contact, CreditCard, MessageCircle, Pause, Pencil, Play, Plus, Search, Trash2, X } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Contact, CreditCard, MessageCircle, Pause, Pencil, Play, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import { formatPhone, formatPrice, maskPhone, parsePrice, ymd } from '@/lib/format';
@@ -129,6 +129,7 @@ function CustomersTab({ plans, onGoToPlans, onChanged }: { plans: Plan[]; onGoTo
   const [data, setData] = useState<{ total: number; customers: CustomerRow[] } | null>(null);
   const [error, setError] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
 
   useEffect(() => {
     const t = setTimeout(() => setDebounced(query.trim()), 300);
@@ -154,6 +155,10 @@ function CustomersTab({ plans, onGoToPlans, onChanged }: { plans: Plan[]; onGoTo
 
   return (
     <>
+      <Button onClick={() => setCreating(true)} className="w-full sm:w-auto sm:self-start">
+        <UserPlus className="size-5" aria-hidden /> Novo cliente
+      </Button>
+
       <Card className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center">
         <label className="relative flex-1">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
@@ -227,6 +232,17 @@ function CustomersTab({ plans, onGoToPlans, onChanged }: { plans: Plan[]; onGoTo
         <p className="text-center text-xs text-muted">Mostrando {data.customers.length} de {data.total}. Use a busca para encontrar outros.</p>
       )}
 
+      {creating && (
+        <NewCustomerSheet
+          onClose={() => setCreating(false)}
+          onCreated={(id) => {
+            setCreating(false);
+            load();
+            setOpenId(id);
+          }}
+        />
+      )}
+
       {openId && (
         <CustomerSheet
           id={openId}
@@ -243,6 +259,44 @@ function CustomersTab({ plans, onGoToPlans, onChanged }: { plans: Plan[]; onGoTo
         />
       )}
     </>
+  );
+}
+
+function NewCustomerSheet({ onClose, onCreated }: { onClose: () => void; onCreated: (id: string) => void }) {
+  const { tenant } = useMe();
+  const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function save(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const r = await api<{ customer: { id: string } }>('/admin/customers', { method: 'POST', body: JSON.stringify({ name, phone }) });
+      onCreated(r.customer.id);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Erro ao cadastrar');
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Sheet open onClose={onClose} title="Novo cliente" style={brandStyle(tenant.brandColor)}>
+      <form onSubmit={save} className="flex flex-col gap-4">
+        <Input label="Nome" placeholder="Nome do cliente" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoFocus />
+        <PhoneInput
+          label="WhatsApp"
+          hint="Necessário para assinar plano: é por ele que o cliente é reconhecido ao agendar"
+          value={phone}
+          onChange={setPhone}
+          autoComplete="off"
+        />
+        <ErrorText>{error}</ErrorText>
+        <Button disabled={busy}>{busy ? 'Salvando…' : 'Cadastrar cliente'}</Button>
+      </form>
+    </Sheet>
   );
 }
 

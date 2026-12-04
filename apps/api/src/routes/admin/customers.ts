@@ -203,6 +203,18 @@ export async function customerRoutes(app: FastifyInstance) {
       };
     });
 
+    // Cadastro manual (sem precisar de um agendamento)
+    owner.post('/', async (request, reply) => {
+      const { tenantId } = request.user;
+      const data = z.object({ name: z.string().trim().min(2).max(80), phone: phoneField }).parse(request.body);
+      if (data.phone) {
+        const taken = await prisma.customer.findFirst({ where: { tenantId, phone: data.phone } });
+        if (taken) throw new AppError(409, `Esse telefone já é do cliente ${taken.name}`);
+      }
+      const customer = await prisma.customer.create({ data: { ...data, tenantId } });
+      return reply.status(201).send({ customer: { id: customer.id, name: customer.name, phone: customer.phone } });
+    });
+
     owner.put('/:id', async (request) => {
       const { tenantId } = request.user;
       const { id } = idParam.parse(request.params);
