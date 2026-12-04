@@ -3,10 +3,10 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, Eye, LogOut, Scissors, Settings, Users, Wallet, type LucideIcon } from 'lucide-react';
-import { api, tokenStore } from '@/lib/api';
+import { ArrowLeft, CalendarDays, Eye, LifeBuoy, LogOut, Scissors, Settings, Users, Wallet, type LucideIcon } from 'lucide-react';
+import { api, supportSession, tokenStore } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
-import type { Me } from '@/lib/types';
+import type { Me, MeResponse } from '@/lib/types';
 import { cx, initials } from '@/components/ui';
 import { AdminContext } from './admin-context';
 
@@ -36,8 +36,15 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
       router.replace('/admin/login');
       return;
     }
-    api<Me>('/auth/me')
-      .then(setMe)
+    api<MeResponse>('/auth/me')
+      .then((r) => {
+        // Dono da plataforma não tem barbearia: vai para o painel dele
+        if (r.user.role === 'PLATFORM' || !r.tenant) {
+          router.replace('/plataforma');
+          return;
+        }
+        setMe(r as Me);
+      })
       .catch(() => {
         tokenStore.clear();
         router.replace('/admin/login');
@@ -54,8 +61,13 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
   }
 
   function logout() {
+    if (me?.assisted) return leaveSupport();
     tokenStore.clear();
     router.replace('/admin/login');
+  }
+
+  function leaveSupport() {
+    router.replace(supportSession.leave() ? '/plataforma' : '/admin/login');
   }
 
   const nav = NAV.filter((n) => !n.ownerOnly || me.user.role === 'OWNER');
@@ -64,6 +76,20 @@ export default function PainelLayout({ children }: { children: React.ReactNode }
 
   return (
     <AdminContext.Provider value={{ me, updateTenant }}>
+      {me.assisted && (
+        <div className="relative z-50 flex items-center justify-center gap-3 bg-[#1A1A1A] px-4 py-2 text-[13px] text-white">
+          <LifeBuoy className="size-4 shrink-0" aria-hidden />
+          <span className="min-w-0 truncate">
+            Acesso de suporte em <strong>{me.tenant.name}</strong>
+          </span>
+          <button
+            onClick={leaveSupport}
+            className="inline-flex shrink-0 items-center gap-1 rounded-full bg-white/15 px-3 py-1 font-semibold hover:bg-white/25"
+          >
+            <ArrowLeft className="size-3.5" aria-hidden /> Voltar à plataforma
+          </button>
+        </div>
+      )}
       <div data-brand-scope style={brandStyle(me.tenant.brandColor)} className="flex min-h-dvh flex-col bg-surface-muted md:flex-row">
         {/* Barra lateral (tablet e desktop) */}
         <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface p-4 md:flex">

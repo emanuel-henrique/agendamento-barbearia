@@ -45,9 +45,19 @@ export interface Appointment {
   barber: { id: string; name: string };
 }
 
-export interface Me {
-  user: { id: string; name: string; email: string; role: 'OWNER' | 'BARBER' };
-  tenant: { id: string; name: string; slug: string; timezone: string; brandColor: string };
+export type Role = 'OWNER' | 'BARBER' | 'PLATFORM';
+
+/** Resposta de /auth/me: o dono da plataforma não tem barbearia */
+export interface MeResponse {
+  user: { id: string; name: string; email: string; role: Role };
+  assisted: boolean;
+  tenant: { id: string; name: string; slug: string; timezone: string; brandColor: string } | null;
+}
+
+/** Sessão dentro do painel de uma barbearia */
+export interface Me extends MeResponse {
+  user: MeResponse['user'] & { role: 'OWNER' | 'BARBER' };
+  tenant: NonNullable<MeResponse['tenant']>;
 }
 
 export interface ShopSettings {

@@ -7,6 +7,7 @@ import { AppError } from './lib/errors.js';
 import { authRoutes } from './routes/auth.js';
 import { publicRoutes } from './routes/public.js';
 import { adminRoutes } from './routes/admin/index.js';
+import { platformRoutes } from './routes/platform.js';
 
 z.config(z.locales.pt());
 
@@ -14,7 +15,8 @@ export function buildApp() {
   const app = Fastify({ logger: true });
 
   app.register(cors, {
-    origin: env.CORS_ORIGIN.split(',').map((o) => o.trim()),
+    // Aceita a URL com ou sem barra no fim (erro comum ao configurar na Vercel)
+    origin: env.CORS_ORIGIN.split(',').map((o) => o.trim().replace(/\/+$/, '')).filter(Boolean),
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });
   app.register(jwt, { secret: env.JWT_SECRET, sign: { expiresIn: '7d' } });
@@ -40,6 +42,7 @@ export function buildApp() {
   app.register(authRoutes, { prefix: '/auth' });
   app.register(publicRoutes, { prefix: '/public' });
   app.register(adminRoutes, { prefix: '/admin' });
+  app.register(platformRoutes, { prefix: '/platform' });
 
   return app;
 }

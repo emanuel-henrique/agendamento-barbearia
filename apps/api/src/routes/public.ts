@@ -15,7 +15,8 @@ const slugParam = z.object({ slug: z.string().min(1) });
 
 async function findTenant(slug: string) {
   const tenant = await prisma.tenant.findUnique({ where: { slug } });
-  if (!tenant) throw new AppError(404, 'Barbearia não encontrada');
+  // Barbearia suspensa pela plataforma some da internet
+  if (!tenant || tenant.suspendedAt) throw new AppError(404, 'Barbearia não encontrada');
   return tenant;
 }
 

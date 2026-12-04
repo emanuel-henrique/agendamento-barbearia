@@ -5,12 +5,13 @@
   "scripts": {
     "dev": "tsx watch src/server.ts",
     "build": "tsc",
-    "start": "node dist/server.js",
+    "start": "node dist/src/server.js",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/lib/availability.test.ts",
     "db:migrate": "prisma migrate dev",
     "db:seed": "prisma db seed",
     "db:studio": "prisma studio",
+    "platform:create-owner": "tsx scripts/create-platform-owner.ts",
     "postinstall": "prisma generate"
   },
   "prisma": {

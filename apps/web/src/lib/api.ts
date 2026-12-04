@@ -1,12 +1,39 @@
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:3333';
 
 const TOKEN_KEY = 'barbearia.token';
+const PLATFORM_TOKEN_KEY = 'barbearia.platformToken';
 
 export const tokenStore = {
   get: () => (typeof window === 'undefined' ? null : localStorage.getItem(TOKEN_KEY)),
   set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
   clear: () => localStorage.removeItem(TOKEN_KEY),
 };
+
+/**
+ * Acesso de suporte: guarda a sessão da plataforma enquanto o token ativo é o
+ * da barbearia, para poder voltar sem novo login.
+ */
+export const supportSession = {
+  enter(barbershopToken: string) {
+    const current = tokenStore.get();
+    if (current) localStorage.setItem(PLATFORM_TOKEN_KEY, current);
+    tokenStore.set(barbershopToken);
+  },
+  /** Volta para a sessão da plataforma; retorna false se ela não existe mais */
+  leave() {
+    const saved = localStorage.getItem(PLATFORM_TOKEN_KEY);
+    localStorage.removeItem(PLATFORM_TOKEN_KEY);
+    if (!saved) {
+      tokenStore.clear();
+      return false;
+    }
+    tokenStore.set(saved);
+    return true;
+  },
+  clear: () => localStorage.removeItem(PLATFORM_TOKEN_KEY),
+};
+
+export const homeFor = (role: string) => (role === 'PLATFORM' ? '/plataforma' : '/admin');
 
 export class ApiError extends Error {
   constructor(

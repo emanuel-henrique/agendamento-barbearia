@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { authenticate } from '../../lib/auth.js';
+import { requireTenant } from '../../lib/auth.js';
 import { appointmentRoutes } from './appointments.js';
 import { serviceRoutes } from './services.js';
 import { barberRoutes } from './barbers.js';
@@ -12,7 +12,7 @@ import { customerRoutes } from './customers.js';
  * para isolar os dados de cada barbearia.
  */
 export async function adminRoutes(app: FastifyInstance) {
-  app.addHook('onRequest', authenticate);
+  app.addHook('onRequest', requireTenant);
   app.register(appointmentRoutes, { prefix: '/appointments' });
   app.register(serviceRoutes, { prefix: '/services' });
   app.register(barberRoutes, { prefix: '/barbers' });

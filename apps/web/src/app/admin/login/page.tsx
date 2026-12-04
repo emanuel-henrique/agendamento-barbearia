@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
-import { api, tokenStore } from '@/lib/api';
+import { api, homeFor, supportSession, tokenStore } from '@/lib/api';
 import { AuthCard } from '@/components/auth-card';
 import { Button, ErrorText, Input } from '@/components/ui';
 
@@ -19,12 +19,13 @@ export default function LoginPage() {
     setLoading(true);
     setError('');
     try {
-      const { token } = await api<{ token: string }>('/auth/login', {
+      const { token, role } = await api<{ token: string; role: string }>('/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password }),
       });
+      supportSession.clear();
       tokenStore.set(token);
-      router.replace('/admin');
+      router.replace(homeFor(role));
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Erro ao entrar');
       setLoading(false);
@@ -37,9 +38,9 @@ export default function LoginPage() {
       subtitle="Entre com sua conta para gerenciar sua agenda"
       footer={
         <>
-          Ainda não tem conta?{' '}
+          Ainda não tem conta? O cadastro é feito por{' '}
           <Link href="/admin/cadastro" className="font-semibold text-ink underline underline-offset-2">
-            Cadastre sua barbearia
+            link de convite
           </Link>
         </>
       }

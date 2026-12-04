@@ -7,9 +7,8 @@
     "esModuleInterop": true,
     "skipLibCheck": true,
     "outDir": "dist",
-    "rootDir": "src",
     "sourceMap": true
   },
-  "include": ["src"],
+  "include": ["src", "api"],
   "exclude": ["src/**/*.test.ts"]
 }

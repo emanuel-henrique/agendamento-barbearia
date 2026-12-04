@@ -2,7 +2,9 @@
 // Regra de ouro: TODA query da API filtra por tenantId.
 
 generator client {
-  provider = "prisma-client-js"
+  provider      = "prisma-client-js"
+  // rhel-openssl-3.0.x = Linux das funções da Vercel
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
 }
 
 datasource db {
@@ -13,6 +15,8 @@ datasource db {
 enum Role {
   OWNER
   BARBER
+  // Dono da plataforma (não pertence a nenhuma barbearia)
+  PLATFORM
 }
 
 enum AppointmentStatus {
@@ -25,15 +29,19 @@ enum AppointmentStatus {
 
 // Uma barbearia = um tenant
 model Tenant {
-  id        String   @id @default(cuid())
-  slug      String   @unique
-  name      String
-  phone     String?
-  address   String?
-  timezone   String   @default("America/Sao_Paulo")
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  name          String
+  phone         String?
+  address       String?
+  timezone      String    @default("America/Sao_Paulo")
   // Cor da identidade visual da barbearia (hex)
-  brandColor String   @default("#E11D48")
-  createdAt  DateTime @default(now())
+  brandColor    String    @default("#E11D48")
+  // Suspensa pelo dono da plataforma: página pública e painel ficam fora do ar
+  suspendedAt   DateTime?
+  // Anotações do dono da plataforma (a barbearia não vê)
+  platformNotes String?
+  createdAt     DateTime  @default(now())
 
   users        User[]
   barbers      Barber[]
@@ -41,20 +49,23 @@ model Tenant {
   workingHours WorkingHour[]
   customers    Customer[]
   appointments Appointment[]
+  invites      Invite[]
 }
 
-// Quem acessa o painel (dono ou barbeiro)
+// Quem acessa o painel (dono ou barbeiro) e o dono da plataforma (sem tenant)
 model User {
-  id           String   @id @default(cuid())
-  tenantId     String
+  id           String    @id @default(cuid())
+  tenantId     String?
   name         String
-  email        String   @unique
+  email        String    @unique
   passwordHash String
-  role         Role     @default(OWNER)
-  createdAt    DateTime @default(now())
+  role         Role      @default(OWNER)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
 
-  tenant Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  barber Barber?
+  tenant         Tenant?  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  barber         Barber?
+  createdInvites Invite[]
 
   @@index([tenantId])
 }
@@ -123,20 +134,20 @@ model Customer {
 }
 
 model Appointment {
-  id         String            @id @default(cuid())
-  tenantId   String
-  barberId   String
-  serviceId  String
-  customerId String
-  startsAt   DateTime
-  endsAt     DateTime
-  status     AppointmentStatus @default(SCHEDULED)
+  id          String            @id @default(cuid())
+  tenantId    String
+  barberId    String
+  serviceId   String
+  customerId  String
+  startsAt    DateTime
+  endsAt      DateTime
+  status      AppointmentStatus @default(SCHEDULED)
   // preço congelado no momento do agendamento
-  priceCents Int
-  notes      String?
+  priceCents  Int
+  notes       String?
   // Quando foi marcado como concluído (é a data que conta no caixa)
   completedAt DateTime?
-  createdAt  DateTime          @default(now())
+  createdAt   DateTime          @default(now())
 
   tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   barber   Barber   @relation(fields: [barberId], references: [id], onDelete: Cascade)
@@ -146,4 +157,24 @@ model Appointment {
   @@index([tenantId, barberId, startsAt])
   @@index([tenantId, startsAt])
   @@index([tenantId, completedAt])
+}
+
+// Link de cadastro de uma nova barbearia, gerado pelo dono da plataforma.
+// Guardamos só o hash do token: o link completo aparece uma vez, ao gerar.
+model Invite {
+  id          String    @id @default(cuid())
+  tokenHash   String    @unique
+  clientName  String?
+  expiresAt   DateTime
+  usedAt      DateTime?
+  revokedAt   DateTime?
+  // Barbearia criada com este convite
+  tenantId    String?
+  createdById String
+  createdAt   DateTime  @default(now())
+
+  tenant    Tenant? @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  createdBy User    @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
 }
