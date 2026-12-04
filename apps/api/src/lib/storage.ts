@@ -101,8 +101,14 @@ export async function deleteImage(key: string | null | undefined) {
 /** URL pública da imagem, ou null */
 export function imageUrl(key: string | null | undefined) {
   if (!key) return null;
+  // Para exibir basta o endereço público do bucket; as credenciais S3_* só são usadas no envio
   const base = (process.env.IMAGE_PUBLIC_BASE_URL || process.env.S3_PUBLIC_URL_BASE || '').replace(/\/+$/, '');
-  if (s3Config && base) return `${base}/${key}`;
+  if (base) return `${base}/${key}`;
+  // Na Vercel não existe disco local: sem o endereço público, melhor não mostrar a imagem do que um link quebrado
+  if (process.env.VERCEL) {
+    console.warn('IMAGE_PUBLIC_BASE_URL não configurada: imagens não serão exibidas');
+    return null;
+  }
   // Disco local: a própria API serve os arquivos
   const api = (process.env.API_PUBLIC_URL || `http://localhost:${process.env.PORT || 3333}`).replace(/\/+$/, '');
   return `${api}/uploads/${key}`;
