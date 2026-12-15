@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { computeSlots } from '../lib/availability.js';
 import { PLAN_USAGE_STATUSES, cycleAt } from '../lib/plan-cycle.js';
+import { resolveCustomer, type CustomerInput } from './customers.js';
 
 /** Status que ocupam a agenda do barbeiro */
 export const BLOCKING_STATUSES: AppointmentStatus[] = [
@@ -77,8 +78,7 @@ export async function createAppointment(input: {
   serviceId: string;
   barberId: string;
   startsAt: string;
-  customerName: string;
-  customerPhone?: string;
+  customer: CustomerInput;
   notes?: string;
   /**
    * public: só horários livres do expediente, com antecedência mínima.
@@ -112,6 +112,9 @@ export async function createAppointment(input: {
     }
   }
 
+  // Fora da transação: a busca por nome lê a tabela de clientes e geraria conflitos à toa
+  const customer = await resolveCustomer(tenant.id, input.customer, input.mode);
+
   try {
     // Serializable + recontagem evita dois agendamentos no mesmo horário ao mesmo tempo
     return await prisma.$transaction(
@@ -135,14 +138,6 @@ export async function createAppointment(input: {
               : 'Esse horário acabou de ser reservado. Escolha outro.',
           );
         }
-
-        const customer = input.customerPhone
-          ? await tx.customer.upsert({
-              where: { tenantId_phone: { tenantId: tenant.id, phone: input.customerPhone } },
-              update: { name: input.customerName },
-              create: { tenantId: tenant.id, name: input.customerName, phone: input.customerPhone },
-            })
-          : await tx.customer.create({ data: { tenantId: tenant.id, name: input.customerName } });
 
         const coverage = await planCoverage(tx, tenant, customer.id, service.id, start);
 

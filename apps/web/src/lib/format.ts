@@ -45,6 +45,27 @@ export function formatPhone(digits: string) {
   return digits;
 }
 
+/** "  João   DA Silva " → "joao da silva": compara nomes sem acento, maiúscula ou espaço extra */
+export function normalizeName(name: string) {
+  return name
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+const NAME_CONNECTORS = new Set(['da', 'das', 'de', 'do', 'dos', 'e']);
+
+/** Nome e sobrenome: pelo menos duas palavras de duas letras ou mais (sem contar "da", "de"...) */
+export function isFullName(name: string) {
+  const words = name
+    .trim()
+    .split(/\s+/)
+    .filter((w) => w.replace(/[^\p{L}]/gu, '').length >= 2 && !NAME_CONNECTORS.has(w.toLowerCase()));
+  return words.length >= 2;
+}
+
 /**
  * Máscara progressiva enquanto digita: (11) 9999-9999 ou (11) 99999-9999.
  * Aceita colar com +55 ou espaços.

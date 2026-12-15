@@ -4,13 +4,22 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarCheck, CalendarDays, Check, ChevronLeft, Clock, MapPin, Moon, Scissors, Sun, Sunset, User } from 'lucide-react';
 import { MonthCalendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
-import { api } from '@/lib/api';
+import { ApiError, api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import { addDays, formatDayLabel, formatPrice, formatTime, ymd } from '@/lib/format';
 import type { Barber, PublicShop, Service } from '@/lib/types';
-import { Button, EmptyState, ErrorText, Input, Spinner, cx, initials } from '@/components/ui';
+import { Button, EmptyState, ErrorText, Spinner, cx, initials } from '@/components/ui';
 import { ThemeToggle } from '@/components/theme-toggle';
-import { PhoneInput } from '@/components/phone-input';
+import {
+  CustomerFields,
+  emptyIdentity,
+  forgetIdentity,
+  identityError,
+  loadSavedIdentity,
+  saveIdentity,
+  type CustomerIdentity,
+  type KnownCustomer,
+} from './customer-fields';
 
 const DAYS_AHEAD = 14;
 
@@ -49,8 +58,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
   const [slot, setSlot] = useState<string | null>(null);
   const [slots, setSlots] = useState<string[] | null>(null);
   const [loadingSlots, setLoadingSlots] = useState(false);
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+  const [identity, setIdentity] = useState<CustomerIdentity>(emptyIdentity);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [booked, setBooked] = useState<Booked | null>(null);
@@ -91,6 +99,12 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
   }
 
   useEffect(() => () => clearTimeout(advanceTimer.current), []);
+
+  // Quem já agendou neste aparelho entra direto como "Já sou cliente"
+  useEffect(() => {
+    const saved = loadSavedIdentity(shop.slug);
+    if (saved) setIdentity(saved);
+  }, [shop.slug]);
 
   useEffect(() => {
     setSlot(null);
@@ -159,21 +173,39 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
   async function confirm(e: React.FormEvent) {
     e.preventDefault();
     if (!service || !barber || !slot) return;
+    const invalid = identityError(identity);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setSubmitting(true);
     setError('');
+    const customer =
+      identity.mode === 'returning' && identity.picked
+        ? { id: identity.picked.id, phone: identity.phone }
+        : { name: identity.name, phone: identity.phone };
     try {
-      const result = await api<Booked>(`/public/${shop.slug}/appointments`, {
+      const result = await api<Booked & { customer: KnownCustomer }>(`/public/${shop.slug}/appointments`, {
         method: 'POST',
-        body: JSON.stringify({ serviceId: service.id, barberId: barber.id, startsAt: slot, customer: { name, phone } }),
+        body: JSON.stringify({ serviceId: service.id, barberId: barber.id, startsAt: slot, customer }),
       });
+      saveIdentity(shop.slug, result.customer, identity.phone);
+      setIdentity({ mode: 'returning', name: '', phone: identity.phone, picked: result.customer });
       setBooked(result);
       window.scrollTo({ top: 0 });
     } catch (err) {
-      // O horário pode ter sido ocupado: recarrega e volta para a escolha de horário
-      setReload((n) => n + 1);
-      setDirection('prev');
-      setStep(2);
       setError(err instanceof Error ? err.message : 'Erro ao agendar');
+      // Horário ocupado no meio tempo: recarrega e volta para a escolha de horário.
+      // Erros nos dados do cliente (WhatsApp que não confere, nome incompleto) ficam nesta etapa.
+      if (err instanceof ApiError && err.status === 409) {
+        setReload((n) => n + 1);
+        setDirection('prev');
+        setStep(2);
+      }
+      if (err instanceof ApiError && err.status === 410) {
+        forgetIdentity(shop.slug);
+        setIdentity({ ...emptyIdentity, mode: 'returning' });
+      }
     } finally {
       setSubmitting(false);
     }
@@ -515,8 +547,7 @@ export function BookingFlow({ shop }: { shop: PublicShop }) {
                       </span>
                     </p>
                   </div>
-                  <Input label="Nome" placeholder="Como podemos te chamar?" value={name} onChange={(e) => setName(e.target.value)} required minLength={2} autoComplete="name" autoFocus />
-                  <PhoneInput label="WhatsApp" hint="Usado só para confirmar seu horário" value={phone} onChange={setPhone} required />
+                  <CustomerFields slug={shop.slug} value={identity} onChange={setIdentity} />
                 </form>
               )}
             </div>

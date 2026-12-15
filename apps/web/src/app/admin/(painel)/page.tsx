@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { CalendarDays, CalendarX2, Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, RotateCcw, UserX, X } from 'lucide-react';
+import { CalendarDays, CalendarX2, Check, ChevronDown, ChevronLeft, ChevronRight, MessageCircle, Pencil, Plus, RotateCcw, Trash2, UserX, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import {
@@ -50,7 +50,8 @@ const STATUS: Record<AppointmentStatus, { label: string; className: string }> = 
 };
 
 export default function AgendaPage() {
-  const { tenant } = useMe();
+  const { tenant, user } = useMe();
+  const isOwner = user.role === 'OWNER';
   const tz = tenant.timezone;
   const today = ymd(new Date(), tz);
   const [date, setDate] = useState(today);
@@ -107,6 +108,27 @@ export default function AgendaPage() {
       setError(e instanceof Error ? e.message : 'Erro ao atualizar');
     } finally {
       setPending(null);
+    }
+  }
+
+  // Exclusão em dois toques: o primeiro só pede confirmação
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  async function remove(id: string) {
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
+    setPending(`${id}:DELETE`);
+    try {
+      await api(`/admin/appointments/${id}`, { method: 'DELETE' });
+      setEditingId(null);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erro ao excluir');
+    } finally {
+      setPending(null);
+      setConfirmDeleteId(null);
     }
   }
 
@@ -300,7 +322,7 @@ export default function AgendaPage() {
               </div>
             </div>
             {open ? (
-              <div className="mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-[13px] font-semibold">
+              <div className={cx('mt-4 grid gap-2 border-t border-line pt-3 text-[13px] font-semibold', isOwner ? 'grid-cols-[1fr_1fr_1fr_auto]' : 'grid-cols-3')}>
                 <ActionButton loading={pending === `${a.id}:COMPLETED`} disabled={!!pending?.startsWith(a.id)} onClick={() => setStatus(a.id, 'COMPLETED')} className="bg-success-soft text-success" icon={<Check className="size-4" />}>
                   Concluir
                 </ActionButton>
@@ -310,6 +332,26 @@ export default function AgendaPage() {
                 <ActionButton loading={pending === `${a.id}:CANCELED`} disabled={!!pending?.startsWith(a.id)} onClick={() => setStatus(a.id, 'CANCELED')} className="bg-danger-soft text-danger" icon={<X className="size-4" />}>
                   Cancelar
                 </ActionButton>
+                {isOwner && (
+                  <ActionButton
+                    loading={pending === `${a.id}:DELETE`}
+                    disabled={!!pending?.startsWith(a.id)}
+                    onClick={() => remove(a.id)}
+                    className={cx('text-danger', confirmDeleteId === a.id ? 'bg-danger-soft px-3' : 'w-10 bg-surface-muted')}
+                    icon={<Trash2 className="size-4" />}
+                    label={`Excluir agendamento de ${a.customer.name}`}
+                  >
+                    {confirmDeleteId === a.id ? 'Excluir?' : null}
+                  </ActionButton>
+                )}
+                {confirmDeleteId === a.id && (
+                  <p className="col-span-full text-xs font-normal text-muted">
+                    Toque em <strong className="text-danger">Excluir?</strong> de novo para apagar. Diferente de cancelar, não fica registro.{' '}
+                    <button onClick={() => setConfirmDeleteId(null)} className="font-semibold text-ink underline">
+                      Manter
+                    </button>
+                  </p>
+                )}
               </div>
             ) : editingId === a.id ? (
               <div className="mt-4 border-t border-line pt-3">
@@ -333,10 +375,34 @@ export default function AgendaPage() {
                       Cancelado
                     </ActionButton>
                   )}
-                  <ActionButton onClick={() => setEditingId(null)} className="bg-surface-muted text-muted" icon={null}>
+                  {isOwner && (
+                    <ActionButton
+                      loading={pending === `${a.id}:DELETE`}
+                      disabled={!!pending?.startsWith(a.id)}
+                      onClick={() => remove(a.id)}
+                      className="bg-danger-soft text-danger"
+                      icon={<Trash2 className="size-4" />}
+                    >
+                      {confirmDeleteId === a.id ? 'Confirmar' : 'Excluir'}
+                    </ActionButton>
+                  )}
+                  <ActionButton
+                    onClick={() => {
+                      setEditingId(null);
+                      setConfirmDeleteId(null);
+                    }}
+                    className="bg-surface-muted text-muted"
+                    icon={null}
+                  >
                     Fechar
                   </ActionButton>
                 </div>
+                {confirmDeleteId === a.id && (
+                  <p className="mt-2 text-xs text-muted">
+                    Toque em <strong className="text-danger">Confirmar</strong> para apagar de vez
+                    {a.status === 'COMPLETED' ? `: os ${formatPrice(a.priceCents)} saem do caixa` : ''}.
+                  </p>
+                )}
               </div>
             ) : (
               <div className="mt-4 flex justify-end border-t border-line pt-3">
@@ -362,6 +428,7 @@ function ActionButton({
   children,
   loading = false,
   disabled = false,
+  label,
 }: {
   onClick: () => void;
   className: string;
@@ -369,10 +436,13 @@ function ActionButton({
   children: React.ReactNode;
   loading?: boolean;
   disabled?: boolean;
+  /** Nome para leitor de tela quando o botão é só ícone */
+  label?: string;
 }) {
   return (
     <button
       onClick={onClick}
+      aria-label={label}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cx(

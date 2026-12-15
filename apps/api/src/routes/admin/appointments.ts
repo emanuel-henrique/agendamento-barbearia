@@ -5,6 +5,7 @@ import { AppointmentStatus } from '@prisma/client';
 import { prisma } from '../../lib/prisma.js';
 import { AppError } from '../../lib/errors.js';
 import { idParam, isoDate } from '../../lib/validation.js';
+import { requireOwner } from '../../lib/auth.js';
 import { BLOCKING_STATUSES, createAppointment, getAvailableSlots, parseDay } from '../../services/scheduling.js';
 
 /** Barbeiro (não dono) só enxerga e agenda na própria agenda */
@@ -20,6 +21,8 @@ const createSchema = z.object({
   barberId: z.string().min(1),
   startsAt: z.string().min(1),
   customer: z.object({
+    // Cliente escolhido no autocompletar: o agendamento entra no cadastro dele
+    id: z.string().min(1).optional(),
     name: z.string().trim().min(2).max(80),
     phone: z
       .string()
@@ -136,12 +139,20 @@ export async function appointmentRoutes(app: FastifyInstance) {
       serviceId: body.serviceId,
       barberId: body.barberId,
       startsAt: body.startsAt,
-      customerName: body.customer.name,
-      customerPhone: body.customer.phone || undefined,
+      customer: { id: body.customer.id, name: body.customer.name, phone: body.customer.phone || undefined },
       notes: body.notes || undefined,
       mode: 'admin',
     });
     return reply.status(201).send({ appointment });
+  });
+
+  // Apaga um agendamento lançado por engano (some da agenda e, se concluído, do caixa). Só o dono.
+  app.delete('/:id', { preHandler: requireOwner }, async (request) => {
+    const { tenantId } = request.user;
+    const { id } = idParam.parse(request.params);
+    const result = await prisma.appointment.deleteMany({ where: { id, tenantId } });
+    if (result.count === 0) throw new AppError(404, 'Agendamento não encontrado');
+    return { ok: true };
   });
 
   app.patch('/:id/status', async (request) => {

@@ -7,6 +7,7 @@ import { AppError } from '../../lib/errors.js';
 import { requireOwner } from '../../lib/auth.js';
 import { idParam, isoDate } from '../../lib/validation.js';
 import { PLAN_USAGE_STATUSES, cycleAt } from '../../lib/plan-cycle.js';
+import { deleteCustomer, mergeCustomers, searchCustomersByName } from '../../services/customers.js';
 
 const PAGE_SIZE = 30;
 
@@ -69,19 +70,17 @@ export async function customerRoutes(app: FastifyInstance) {
     if (q.length < 2) return { customers: [] };
 
     const digits = q.replace(/\D/g, '');
-    const customers = await prisma.customer.findMany({
-      where: {
-        tenantId,
-        OR: [
-          { name: { contains: q, mode: 'insensitive' } },
-          ...(digits.length >= 3 ? [{ phone: { contains: digits } }] : []),
-        ],
-      },
-      select: { id: true, name: true, phone: true },
-      orderBy: { name: 'asc' },
-      take: 8,
-    });
-    return { customers };
+    // Por telefone quando a busca é só número; senão por nome, sem diferenciar acentos
+    if (digits.length >= 3 && digits.length === q.replace(/[\s()+-]/g, '').length) {
+      const customers = await prisma.customer.findMany({
+        where: { tenantId, deletedAt: null, phone: { contains: digits } },
+        select: { id: true, name: true, phone: true },
+        orderBy: { name: 'asc' },
+        take: 8,
+      });
+      return { customers };
+    }
+    return { customers: await searchCustomersByName(tenantId, q, 8) };
   });
 
   // ---------- Daqui para baixo: só o dono ----------
@@ -102,6 +101,7 @@ export async function customerRoutes(app: FastifyInstance) {
 
       const where: Prisma.CustomerWhereInput = {
         tenantId,
+        deletedAt: null,
         ...(query.q && {
           OR: [
             { name: { contains: query.q, mode: 'insensitive' } },
@@ -158,7 +158,7 @@ export async function customerRoutes(app: FastifyInstance) {
       const { tenantId } = request.user;
       const { id } = idParam.parse(request.params);
       const tenant = await tenantOf(tenantId);
-      const customer = await prisma.customer.findFirst({ where: { id, tenantId } });
+      const customer = await prisma.customer.findFirst({ where: { id, tenantId, deletedAt: null } });
       if (!customer) throw new AppError(404, 'Cliente não encontrado');
 
       const [subscription, history, payments, stats] = await Promise.all([
@@ -193,10 +193,14 @@ export async function customerRoutes(app: FastifyInstance) {
           _sum: { priceCents: true },
         }),
       ]);
+      // Agendamentos ainda por vir (somem se o cliente for excluído)
+      const upcoming = await prisma.appointment.count({
+        where: { tenantId, customerId: id, status: { in: ['SCHEDULED', 'CONFIRMED'] }, startsAt: { gte: new Date() } },
+      });
 
       return {
         customer: { id: customer.id, name: customer.name, phone: customer.phone, createdAt: customer.createdAt },
-        stats: { visits: stats._count._all, spentCents: stats._sum.priceCents ?? 0 },
+        stats: { visits: stats._count._all, spentCents: stats._sum.priceCents ?? 0, upcoming },
         subscription: subscription ? await subscriptionStatus(subscription, tenant.timezone) : null,
         history,
         payments,
@@ -219,14 +223,33 @@ export async function customerRoutes(app: FastifyInstance) {
       const { tenantId } = request.user;
       const { id } = idParam.parse(request.params);
       const data = z.object({ name: z.string().trim().min(2).max(80), phone: phoneField }).parse(request.body);
-      const customer = await prisma.customer.findFirst({ where: { id, tenantId } });
+      const customer = await prisma.customer.findFirst({ where: { id, tenantId, deletedAt: null } });
       if (!customer) throw new AppError(404, 'Cliente não encontrado');
       if (data.phone && data.phone !== customer.phone) {
         const taken = await prisma.customer.findFirst({ where: { tenantId, phone: data.phone, id: { not: id } } });
         if (taken) throw new AppError(409, `Esse telefone já é do cliente ${taken.name}`);
       }
+      // O plano é reconhecido pelo telefone quando o cliente agenda sozinho
+      if (!data.phone && customer.phone) {
+        const plan = await prisma.subscription.count({ where: { customerId: id, status: { in: ['ACTIVE', 'PAUSED'] } } });
+        if (plan) throw new AppError(409, 'Cliente com plano precisa de WhatsApp: é por ele que o plano é reconhecido.');
+      }
       await prisma.customer.update({ where: { id }, data });
       return { ok: true };
+    });
+
+    // Junta outro cadastro da mesma pessoa neste (histórico, plano e telefone vêm junto)
+    owner.post('/:id/merge', async (request) => {
+      const { tenantId } = request.user;
+      const { id } = idParam.parse(request.params);
+      const { fromId } = z.object({ fromId: z.string().min(1) }).parse(request.body);
+      return mergeCustomers(tenantId, id, fromId);
+    });
+
+    owner.delete('/:id', async (request) => {
+      const { tenantId } = request.user;
+      const { id } = idParam.parse(request.params);
+      return deleteCustomer(tenantId, id);
     });
   });
 }
@@ -290,7 +313,7 @@ export async function subscriptionRoutes(app: FastifyInstance) {
     const tenant = await tenantOf(tenantId);
 
     const [customer, plan, current] = await Promise.all([
-      prisma.customer.findFirst({ where: { id: body.customerId, tenantId } }),
+      prisma.customer.findFirst({ where: { id: body.customerId, tenantId, deletedAt: null } }),
       prisma.plan.findFirst({ where: { id: body.planId, tenantId, active: true } }),
       prisma.subscription.findFirst({ where: { tenantId, customerId: body.customerId, status: { in: ['ACTIVE', 'PAUSED'] } } }),
     ]);

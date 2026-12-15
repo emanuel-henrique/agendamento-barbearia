@@ -159,6 +159,8 @@ model Customer {
   // Opcional: o dono pode registrar um cliente de passagem sem telefone
   phone     String?
   createdAt DateTime @default(now())
+  // Excluído pelo dono, mas com atendimentos no caixa: nome/telefone apagados e some das listas
+  deletedAt DateTime?
 
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   appointments  Appointment[]

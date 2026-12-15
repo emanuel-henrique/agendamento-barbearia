@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { CalendarDays, ChevronDown, Clock, UserRound } from 'lucide-react';
+import { CalendarDays, Check, ChevronDown, Clock, UserRound } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
-import { formatDayLabel, formatPhone, formatPrice, formatTime, ymd } from '@/lib/format';
+import { formatDayLabel, formatPhone, formatPrice, formatTime, normalizeName, ymd } from '@/lib/format';
 import type { Barber, Service } from '@/lib/types';
 import { MonthCalendar } from '@/components/calendar';
 import { Sheet } from '@/components/sheet';
@@ -45,6 +45,8 @@ export function NewAppointmentSheet({
   const [options, setOptions] = useState<{ services: Service[]; barbers: Barber[] } | null>(null);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
+  // Cadastro escolhido no autocompletar: o agendamento entra no histórico dele
+  const [picked, setPicked] = useState<Customer | null>(null);
   const [suggestions, setSuggestions] = useState<Customer[]>([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [service, setService] = useState<Service | null>(null);
@@ -58,13 +60,14 @@ export function NewAppointmentSheet({
   const [notes, setNotes] = useState('');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
-  const picked = useRef(false);
+  const justPicked = useRef(false);
 
   // Ao abrir: reseta o formulário e carrega serviços/barbeiros
   useEffect(() => {
     if (!open) return;
     setName('');
     setPhone('');
+    setPicked(null);
     setService(null);
     setSlot(null);
     setCustom(false);
@@ -83,8 +86,8 @@ export function NewAppointmentSheet({
 
   // Autocompletar cliente
   useEffect(() => {
-    if (picked.current) {
-      picked.current = false;
+    if (justPicked.current) {
+      justPicked.current = false;
       return;
     }
     if (name.trim().length < 2) {
@@ -118,12 +121,16 @@ export function NewAppointmentSheet({
   }, [open, service, barber, date]);
 
   function pickCustomer(c: Customer) {
-    picked.current = true;
+    justPicked.current = true;
+    setPicked(c);
     setName(c.name);
     setPhone(c.phone ? formatPhone(c.phone) : '');
     setSuggestions([]);
     setShowSuggestions(false);
   }
+
+  // Nome digitado igual ao de um cliente que já existe: sugere usar o cadastro (para não duplicar)
+  const sameName = !picked ? suggestions.filter((c) => normalizeName(c.name) === normalizeName(name)) : [];
 
   const startsAt = custom ? (customTime ? toZonedIso(date, customTime, tz) : null) : slot;
   const ready = name.trim().length >= 2 && service && barber && startsAt;
@@ -139,7 +146,7 @@ export function NewAppointmentSheet({
           serviceId: service!.id,
           barberId: barber!.id,
           startsAt,
-          customer: { name: name.trim(), phone },
+          customer: { id: picked?.id, name: name.trim(), phone },
           notes: notes.trim() || undefined,
         }),
       });
@@ -181,6 +188,11 @@ export function NewAppointmentSheet({
               value={name}
               onChange={(e) => {
                 setName(e.target.value);
+                // Mexeu no nome: deixa de ser o cliente escolhido
+                if (picked) {
+                  setPicked(null);
+                  setPhone('');
+                }
                 setShowSuggestions(true);
               }}
               onFocus={() => setShowSuggestions(true)}
@@ -189,6 +201,21 @@ export function NewAppointmentSheet({
               required
             />
           </Field>
+          {picked && (
+            <p className="-mt-1.5 flex items-center gap-1.5 text-xs text-success">
+              <Check className="size-3.5" aria-hidden /> Cliente cadastrado: o atendimento entra no histórico dele
+            </p>
+          )}
+          {!showSuggestions && sameName.length > 0 && (
+            <div className="-mt-1.5 rounded-control bg-warning-soft px-3 py-2 text-xs text-warning">
+              Já existe {sameName.length === 1 ? 'um cliente' : `${sameName.length} clientes`} com esse nome.{' '}
+              {sameName.map((c) => (
+                <button key={c.id} type="button" onClick={() => pickCustomer(c)} className="mr-2 font-semibold underline underline-offset-2">
+                  Usar {c.phone ? formatPhone(c.phone) : 'cadastro sem WhatsApp'}
+                </button>
+              ))}
+            </div>
+          )}
           {showSuggestions && suggestions.length > 0 && (
             <ul className="absolute top-[74px] right-0 left-0 z-10 overflow-hidden rounded-control border border-line bg-surface shadow-lg">
               {suggestions.map((c) => (

@@ -11,6 +11,7 @@ import {
   getAvailableSlots,
   parseDay,
 } from '../services/scheduling.js';
+import { searchCustomersByName } from '../services/customers.js';
 
 const slugParam = z.object({ slug: z.string().min(1) });
 
@@ -79,6 +80,22 @@ export async function publicRoutes(app: FastifyInstance) {
     return { slots: slots.map((s) => s.toISO()) };
   });
 
+  /**
+   * "Já sou cliente": o cliente digita o nome e escolhe o próprio cadastro.
+   * Só devolve nome e o final do WhatsApp (para diferenciar homônimos); o número
+   * completo é confirmado no agendamento.
+   */
+  app.get('/:slug/customers', async (request) => {
+    const { slug } = slugParam.parse(request.params);
+    const { q } = z.object({ q: z.string().trim().max(60).default('') }).parse(request.query);
+    if (q.replace(/[^\p{L}]/gu, '').length < 3) return { customers: [] };
+    const tenant = await findTenant(slug);
+    const rows = await searchCustomersByName(tenant.id, q, 6);
+    return {
+      customers: rows.map((c) => ({ id: c.id, name: c.name, phoneEnd: c.phone ? c.phone.slice(-2) : null })),
+    };
+  });
+
   app.post('/:slug/appointments', async (request, reply) => {
     const { slug } = slugParam.parse(request.params);
     const body = z
@@ -86,7 +103,12 @@ export async function publicRoutes(app: FastifyInstance) {
         serviceId: z.string().min(1),
         barberId: z.string().min(1),
         startsAt: z.string().min(1),
-        customer: z.object({ name: z.string().trim().min(2).max(80), phone }),
+        customer: z.object({
+          // "Já sou cliente": cadastro escolhido na busca por nome
+          id: z.string().min(1).optional(),
+          name: z.string().trim().max(80).default(''),
+          phone,
+        }),
         notes: z.string().max(300).optional(),
       })
       .parse(request.body);
@@ -97,8 +119,7 @@ export async function publicRoutes(app: FastifyInstance) {
       serviceId: body.serviceId,
       barberId: body.barberId,
       startsAt: body.startsAt,
-      customerName: body.customer.name,
-      customerPhone: body.customer.phone,
+      customer: body.customer,
       notes: body.notes,
       mode: 'public',
     });
@@ -109,6 +130,12 @@ export async function publicRoutes(app: FastifyInstance) {
       service: appointment.service.name,
       barber: appointment.barber.name,
       priceCents: appointment.priceCents,
+      // O aparelho guarda para a próxima vez já vir como "Já sou cliente"
+      customer: {
+        id: appointment.customer.id,
+        name: appointment.customer.name,
+        phoneEnd: appointment.customer.phone ? appointment.customer.phone.slice(-2) : null,
+      },
     });
   });
 }

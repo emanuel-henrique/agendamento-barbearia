@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { BadgeCheck, CalendarClock, Contact, CreditCard, MessageCircle, Pause, Pencil, Play, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
+import { BadgeCheck, CalendarClock, Contact, CreditCard, Merge, MessageCircle, Pause, Pencil, Play, Plus, Search, Trash2, UserPlus, X } from 'lucide-react';
 import { api } from '@/lib/api';
 import { brandStyle } from '@/lib/brand';
 import { formatPhone, formatPrice, maskPhone, parsePrice, ymd } from '@/lib/format';
@@ -47,7 +47,7 @@ interface SubscriptionInfo {
 
 interface CustomerDetail {
   customer: { id: string; name: string; phone: string | null; createdAt: string };
-  stats: { visits: number; spentCents: number };
+  stats: { visits: number; spentCents: number; upcoming: number };
   subscription: SubscriptionInfo | null;
   history: {
     id: string;
@@ -627,12 +627,214 @@ function CustomerSheet({
               </ul>
             </section>
           )}
+
+          {/* Manutenção do cadastro */}
+          <div className="flex flex-col gap-3 border-t border-line pt-4">
+            <MergeSection
+              customer={c}
+              onMerged={() => {
+                load();
+                onChanged();
+              }}
+            />
+            <DeleteCustomer
+              customer={c}
+              visits={detail.stats.visits}
+              upcoming={detail.stats.upcoming}
+              hasPlan={!!sub}
+              hasPayments={detail.payments.length > 0}
+              onDeleted={() => {
+                onChanged();
+                onClose();
+              }}
+            />
+          </div>
         </div>
       )}
       <div className="mt-4">
         <ErrorText>{error}</ErrorText>
       </div>
     </Sheet>
+  );
+}
+
+/** Exclusão do cliente com confirmação; explica o que acontece com o histórico */
+function DeleteCustomer({
+  customer,
+  visits,
+  upcoming,
+  hasPlan,
+  hasPayments,
+  onDeleted,
+}: {
+  customer: { id: string; name: string };
+  visits: number;
+  upcoming: number;
+  hasPlan: boolean;
+  hasPayments: boolean;
+  onDeleted: () => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const keepsHistory = visits > 0 || hasPayments;
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/admin/customers/${customer.id}`, { method: 'DELETE' });
+      onDeleted();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erro ao excluir');
+      setBusy(false);
+    }
+  }
+
+  if (!confirming) {
+    return (
+      <button onClick={() => setConfirming(true)} className="inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-danger hover:underline">
+        <Trash2 className="size-4" aria-hidden /> Excluir cliente
+      </button>
+    );
+  }
+
+  const effects = [
+    upcoming > 0 && `${upcoming} ${upcoming === 1 ? 'agendamento marcado sai' : 'agendamentos marcados saem'} da agenda`,
+    hasPlan && 'o plano é cancelado',
+    keepsHistory
+      ? `${visits === 1 ? 'a visita concluída continua' : visits > 1 ? `as ${visits} visitas concluídas continuam` : 'as mensalidades pagas continuam'} no caixa como “Cliente excluído”, sem nome nem WhatsApp`
+      : 'todo o histórico dele é apagado',
+  ].filter(Boolean) as string[];
+
+  return (
+    <section className="flex flex-col gap-3 rounded-card border border-danger/40 bg-danger-soft p-4">
+      <div>
+        <h3 className="text-sm font-semibold text-danger">Excluir {customer.name}?</h3>
+        <ul className="mt-1.5 list-disc pl-4 text-xs text-ink">
+          {effects.map((e) => (
+            <li key={e}>{e.charAt(0).toUpperCase() + e.slice(1)}.</li>
+          ))}
+          <li>Não dá para desfazer.</li>
+        </ul>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        <Button type="button" variant="secondary" className="h-10 bg-surface" onClick={() => setConfirming(false)} disabled={busy}>
+          Voltar
+        </Button>
+        <Button type="button" className="h-10 bg-danger text-sm text-white" loading={busy} onClick={remove}>
+          <Trash2 className="size-4" aria-hidden /> Excluir
+        </Button>
+      </div>
+      <ErrorText>{error}</ErrorText>
+    </section>
+  );
+}
+
+/**
+ * Junta um cadastro repetido da mesma pessoa neste (ex.: marcado no balcão sem
+ * WhatsApp e depois pelo próprio cliente). Atendimentos e plano vêm para cá.
+ */
+function MergeSection({ customer, onMerged }: { customer: { id: string; name: string; phone: string | null }; onMerged: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [q, setQ] = useState('');
+  const [results, setResults] = useState<{ id: string; name: string; phone: string | null }[]>([]);
+  const [chosen, setChosen] = useState<{ id: string; name: string; phone: string | null } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  // Ao abrir, já sugere quem tem o mesmo primeiro nome
+  useEffect(() => {
+    if (open) setQ(customer.name.split(' ')[0] ?? '');
+  }, [open, customer.name]);
+
+  useEffect(() => {
+    if (!open || q.trim().length < 2) {
+      setResults([]);
+      return;
+    }
+    const t = setTimeout(() => {
+      api<{ customers: { id: string; name: string; phone: string | null }[] }>(`/admin/customers?q=${encodeURIComponent(q.trim())}`)
+        .then((r) => setResults(r.customers.filter((x) => x.id !== customer.id)))
+        .catch(() => setResults([]));
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, open, customer.id]);
+
+  async function merge() {
+    if (!chosen) return;
+    setBusy(true);
+    setError('');
+    try {
+      await api(`/admin/customers/${customer.id}/merge`, { method: 'POST', body: JSON.stringify({ fromId: chosen.id }) });
+      setOpen(false);
+      setChosen(null);
+      onMerged();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Erro ao juntar');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!open) {
+    return (
+      <button onClick={() => setOpen(true)} className="inline-flex items-center gap-1.5 self-start text-[13px] font-semibold text-muted hover:text-ink">
+        <Merge className="size-4" aria-hidden /> Cadastro repetido? Juntar com outro
+      </button>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-card border border-line p-4">
+      <div>
+        <h3 className="text-sm font-semibold">Juntar cadastro repetido</h3>
+        <p className="mt-0.5 text-xs text-muted">
+          Os atendimentos e o plano do outro cadastro passam para <strong className="text-ink">{customer.name}</strong>, e o outro deixa de existir.
+        </p>
+      </div>
+      {chosen ? (
+        <>
+          <div className="rounded-control bg-surface-muted px-3 py-2.5 text-sm">
+            Trazer <strong>{chosen.name}</strong>
+            {chosen.phone ? ` · ${formatPhone(chosen.phone)}` : ' · sem WhatsApp'} para este cadastro?
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <Button type="button" variant="secondary" className="h-10" onClick={() => setChosen(null)} disabled={busy}>
+              Voltar
+            </Button>
+            <Button className="h-10 text-sm" loading={busy} onClick={merge}>
+              Juntar
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted" aria-hidden />
+            <input className={cx(inputClass, 'pl-10')} placeholder="Nome ou telefone do outro cadastro" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+          </div>
+          {results.length > 0 ? (
+            <ul className="divide-y divide-line rounded-card border border-line">
+              {results.map((r) => (
+                <li key={r.id}>
+                  <button onClick={() => setChosen(r)} className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-surface-muted">
+                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{r.name}</span>
+                    <span className="shrink-0 text-xs text-muted">{r.phone ? formatPhone(r.phone) : 'sem WhatsApp'}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            q.trim().length >= 2 && <p className="text-xs text-muted">Nenhum outro cadastro encontrado.</p>
+          )}
+          <Button type="button" variant="secondary" className="h-10" onClick={() => setOpen(false)}>
+            Fechar
+          </Button>
+        </>
+      )}
+      <ErrorText>{error}</ErrorText>
+    </section>
   );
 }
 
